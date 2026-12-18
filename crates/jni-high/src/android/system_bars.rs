@@ -23,7 +23,12 @@ pub fn set_light(light: bool) -> BridgeResult<()> {
     let ctx = AndroidContext::current()?;
     ctx.attach(|env, activity| {
         let window: JObject = env
-            .call_method(activity, jni_str!("getWindow"), jni_sig!(() -> android.view.Window), &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!(() -> android.view.Window),
+                &[],
+            )?
             .l()?;
         make_transparent(env, &window, sdk)?;
         if sdk >= API_INSETS_CONTROLLER {

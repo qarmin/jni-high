@@ -1,9 +1,13 @@
-use jni::objects::{JObject, JValue};
-use jni::signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+    signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Vibrate for `duration_ms` milliseconds.
 ///
@@ -59,7 +63,7 @@ fn vibrate_predefined(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, effect_id:
         .call_static_method(
             jni_str!("android/os/VibrationEffect"),
             jni_str!("createPredefined"),
-            &sig_create.method_signature(),
+            sig_create.method_signature(),
             &[JValue::Int(effect_id)],
         )?
         .l()?;
@@ -72,7 +76,7 @@ fn vibrate_predefined(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, effect_id:
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig_vibrate.method_signature(),
+        sig_vibrate.method_signature(),
         &[JValue::Object(&effect)],
     )?;
     Ok(())
@@ -85,10 +89,20 @@ pub fn haptic_tick() -> BridgeResult<()> {
     let ctx = AndroidContext::current()?;
     ctx.attach(|env, activity| {
         let window: JObject = env
-            .call_method(activity, jni_str!("getWindow"), jni_sig!(() -> android.view.Window), &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!(() -> android.view.Window),
+                &[],
+            )?
             .l()?;
         let decor: JObject = env
-            .call_method(&window, jni_str!("getDecorView"), jni_sig!(() -> android.view.View), &[])?
+            .call_method(
+                &window,
+                jni_str!("getDecorView"),
+                jni_sig!(() -> android.view.View),
+                &[],
+            )?
             .l()?;
         env.call_method(
             &decor,
@@ -109,15 +123,14 @@ pub fn debug_info() -> BridgeResult<String> {
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
     ctx.attach(|env, activity| {
         let sdk = sdk_version(env)?;
-        let vibrator = match get_vibrator(env, activity) {
-            Ok(v) => v,
-            Err(_) => return Ok(format!("SDK={sdk} vibrator-svc=unavailable")),
+        let Ok(vibrator) = get_vibrator(env, activity) else {
+            return Ok(format!("SDK={sdk} vibrator-svc=unavailable"));
         };
         let has_vib = has_vibrator(env, &vibrator).unwrap_or(false);
 
         let amp_ctrl = if sdk >= 26 {
             env.call_method(&vibrator, jni_str!("hasAmplitudeControl"), jni_sig!(() -> boolean), &[])
-                .and_then(|v| v.z())
+                .and_then(jni::JValueOwned::z)
                 .unwrap_or(false)
         } else {
             false
@@ -129,7 +142,7 @@ pub fn debug_info() -> BridgeResult<String> {
             .call_method(
                 activity,
                 jni_str!("checkSelfPermission"),
-                &check_sig.method_signature(),
+                check_sig.method_signature(),
                 &[JValue::Object(&perm_name)],
             )?
             .i()?
@@ -198,7 +211,7 @@ fn vibrate_with_effect(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_
         .call_static_method(
             jni_str!("android/os/VibrationEffect"),
             jni_str!("createOneShot"),
-            &sig_create.method_signature(),
+            sig_create.method_signature(),
             &[JValue::Long(duration_ms as i64), JValue::Int(AMPLITUDE_MAX)],
         )?
         .l()?;
@@ -211,7 +224,7 @@ fn vibrate_with_effect(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig_vibrate.method_signature(),
+        sig_vibrate.method_signature(),
         &[JValue::Object(&effect)],
     )?;
     Ok(())
@@ -222,7 +235,7 @@ fn vibrate_legacy(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_ms: u
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig.method_signature(),
+        sig.method_signature(),
         &[JValue::Long(duration_ms as i64)],
     )?;
     Ok(())

@@ -26,6 +26,7 @@ fix:
 [group('fix')]
 fix-noformat:
     cargo clippy --workspace --fix --allow-dirty --allow-staged --all-features --all-targets
+    cargo clippy --fix --allow-dirty --allow-staged --target {{ android_target }} -p jni-high --features native-activity
 
 # stable fmt check + clippy with warnings as errors on the host and the Android target, changes nothing
 [group('fix')]
@@ -36,6 +37,7 @@ lint:
 _fix:
     cargo +nightly fmt --all
     cargo clippy --workspace --fix --allow-dirty --allow-staged --all-features --all-targets
+    cargo clippy --fix --allow-dirty --allow-staged --target {{ android_target }} -p jni-high --features native-activity
     cargo +nightly fmt --all
     # Stable has the last word; it warns about the nightly-only options of .rustfmt.toml, harmless noise.
     cargo fmt --all 2>/dev/null
@@ -45,6 +47,7 @@ _lint:
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets --all-features -- -D warnings
     cargo clippy --target {{ android_target }} -p jni-high --features native-activity -- -D warnings
+    cargo clippy --manifest-path examples/probe/Cargo.toml --target {{ android_target }} -- -D warnings
 
 # cargo check of the library crates on the host (the Android modules are cfg-gated, see check-android)
 [group('fix')]

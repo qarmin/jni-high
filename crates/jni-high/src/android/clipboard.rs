@@ -1,9 +1,13 @@
-use jni::objects::{JObject, JString, JValue};
-use jni::signature::RuntimeMethodSignature;
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JString, JValue},
+    signature::RuntimeMethodSignature,
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Copy `text` to the system clipboard under the given `label`.
 ///
@@ -86,7 +90,7 @@ pub fn get_text() -> BridgeResult<Option<String>> {
             .call_method(
                 &clip,
                 jni_str!("getItemAt"),
-                &sig_get_item.method_signature(),
+                sig_get_item.method_signature(),
                 &[JValue::Int(0)],
             )?
             .l()?;
@@ -105,7 +109,6 @@ pub fn get_text() -> BridgeResult<Option<String>> {
         if text_str.is_null() {
             return Ok(None);
         }
-        let jstr: JString = unsafe { JString::from_raw(env, text_str.as_raw()) };
-        Ok(Some(jstr.try_to_string(env)?))
+        Ok(Some(env.cast_local::<JString>(text_str)?.try_to_string(env)?))
     })
 }

@@ -1,10 +1,14 @@
 use std::{fs::File, io::Read, path::Path};
 
-use jni::objects::{JObject, JValue};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Open the system share sheet to share plain text.
 ///
@@ -109,7 +113,11 @@ fn insert_download<'env>(
     mime: &str,
 ) -> BridgeResult<JObject<'env>> {
     let values = env.new_object(jni_str!("android/content/ContentValues"), jni_sig!(() -> void), &[])?;
-    for (key, value) in [("_display_name", name), ("mime_type", mime), ("relative_path", "Download")] {
+    for (key, value) in [
+        ("_display_name", name),
+        ("mime_type", mime),
+        ("relative_path", "Download"),
+    ] {
         let (key, value) = (env.new_string(key)?, env.new_string(value)?);
         env.call_method(
             &values,
@@ -167,7 +175,12 @@ fn copy_into(
             break;
         };
         let bytes = env.byte_array_from_slice(part)?;
-        env.call_method(&out, jni_str!("write"), jni_sig!((bytes: jbyte[]) -> void), &[JValue::Object(&bytes)])?;
+        env.call_method(
+            &out,
+            jni_str!("write"),
+            jni_sig!((bytes: jbyte[]) -> void),
+            &[JValue::Object(&bytes)],
+        )?;
     }
     env.call_method(&out, jni_str!("close"), jni_sig!(() -> void), &[])?;
     Ok(())

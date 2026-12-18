@@ -2,8 +2,10 @@ use heck::ToLowerCamelCase;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
-use crate::parse::{BridgeBlock, BridgeClass, BridgeMethod, CallbackMethod, MethodParam, StaticMethod};
-use crate::types::BridgeType;
+use crate::{
+    parse::{BridgeBlock, BridgeClass, BridgeMethod, CallbackMethod, MethodParam, StaticMethod},
+    types::BridgeType,
+};
 
 pub fn generate(block: &BridgeBlock) -> syn::Result<TokenStream> {
     let dex_expr = &block.dex_expr;
@@ -175,7 +177,7 @@ fn build_conv_exprs(params: &[MethodParam]) -> syn::Result<(Vec<Ident>, Vec<Toke
     Ok((idents, exprs))
 }
 
-/// Returns (tuple_pattern, Ok::<_, Error>((expr0, expr1, ...,))) for use inside with_env_no_catch.
+/// Returns (`tuple_pattern`, `Ok::`<_, Error>((expr0, expr1, ...,))) for use inside `with_env_no_catch`.
 fn build_conv_tuple(idents: &[Ident], exprs: &[TokenStream]) -> (TokenStream, TokenStream) {
     debug_assert_eq!(idents.len(), exprs.len());
     debug_assert!(!idents.is_empty());
@@ -278,7 +280,7 @@ fn generate_class_init_fn(mod_name: &Ident, dex_expr: &syn::Expr, java_class_nam
                 let __loader = ::jni_high::__private::load_dex(__env, __activity, #dex_expr)?;
                 Self::__register_natives(&__loader, __env)?;
                 let __class_local = ::jni_high::__private::find_class_in_loader(__env, &__loader, #class_name)?;
-                Ok(__env.new_global_ref(__class_local).map_err(::jni_high::BridgeError::from)?)
+                __env.new_global_ref(__class_local).map_err(::jni_high::BridgeError::from)
             })?;
             let _ = #mod_name::CLASS.set(__class);
             Ok(#mod_name::CLASS.get().expect("CLASS was just set or won the race"))

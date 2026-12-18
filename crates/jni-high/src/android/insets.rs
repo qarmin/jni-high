@@ -22,10 +22,20 @@ pub fn insets() -> BridgeResult<Insets> {
     let ctx = AndroidContext::current()?;
     ctx.attach(|env, activity| {
         let window: JObject = env
-            .call_method(activity, jni_str!("getWindow"), jni_sig!(() -> android.view.Window), &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!(() -> android.view.Window),
+                &[],
+            )?
             .l()?;
         let decor: JObject = env
-            .call_method(&window, jni_str!("getDecorView"), jni_sig!(() -> android.view.View), &[])?
+            .call_method(
+                &window,
+                jni_str!("getDecorView"),
+                jni_sig!(() -> android.view.View),
+                &[],
+            )?
             .l()?;
         let root: JObject = env
             .call_method(

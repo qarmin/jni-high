@@ -1,9 +1,13 @@
-use jni::objects::{JObject, JValue};
-use jni::signature::RuntimeMethodSignature;
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+    signature::RuntimeMethodSignature,
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Open a URL in the system browser (or any app that handles `ACTION_VIEW`).
 pub fn open_url(url: &str) -> BridgeResult<()> {
@@ -16,7 +20,7 @@ pub fn open_url(url: &str) -> BridgeResult<()> {
             .call_static_method(
                 jni_str!("android/net/Uri"),
                 jni_str!("parse"),
-                &parse_sig.method_signature(),
+                parse_sig.method_signature(),
                 &[JValue::Object(&url_str)],
             )?
             .l()?;
@@ -30,7 +34,7 @@ pub fn open_url(url: &str) -> BridgeResult<()> {
             RuntimeMethodSignature::from_str("(Ljava/lang/String;Landroid/net/Uri;)V").expect("valid JNI signature");
         let intent = env.new_object(
             jni_str!("android/content/Intent"),
-            &ctor_sig.method_signature(),
+            ctor_sig.method_signature(),
             &[JValue::Object(&action), JValue::Object(&uri)],
         )?;
         env.call_method(
@@ -46,7 +50,7 @@ pub fn open_url(url: &str) -> BridgeResult<()> {
 /// Open the system camera app for image capture.
 ///
 /// This uses `ACTION_IMAGE_CAPTURE` which starts the camera app and returns immediately.
-/// NativeActivity does not support `startActivityForResult`, so the captured image cannot
+/// `NativeActivity` does not support `startActivityForResult`, so the captured image cannot
 /// be retrieved this way - use a DEX helper or a content provider for that.
 ///
 /// Requires `android.permission.CAMERA` in the manifest and runtime grant on API >= 23.

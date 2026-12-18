@@ -1,9 +1,13 @@
-use jni::{jni_sig, jni_str};
-use jni::objects::{JObject, JString};
-use jni::signature::{FieldSignature, RuntimeFieldSignature};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JString},
+    signature::{FieldSignature, RuntimeFieldSignature},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Basic device and OS information read from `android.os.Build`.
 pub struct DeviceInfo {

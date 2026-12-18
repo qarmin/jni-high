@@ -1,14 +1,16 @@
 use std::sync::OnceLock;
 
-use jni::JavaVM;
-use jni::objects::{Global, JClass, JObject};
+use jni::{
+    JavaVM,
+    objects::{Global, JClass, JObject},
+};
 
 use crate::error::{BridgeError, BridgeResult};
 
 pub struct AndroidContext {
     /// `AndroidApp` is `Send + Sync`; `activity_as_ptr()` is called fresh on every attach.
     app: android_activity::AndroidApp,
-    /// The JVM - stable for the process lifetime once init() is called.
+    /// The JVM - stable for the process lifetime once `init()` is called.
     vm: JavaVM,
 }
 
@@ -26,7 +28,7 @@ impl AndroidContext {
         }
         // SAFETY: the pointer comes from android-activity, which guarantees a valid JavaVM; it is non-null as checked.
         let vm = unsafe { JavaVM::from_raw(vm_ptr.cast()) };
-        let _ = CONTEXT.set(AndroidContext { app, vm });
+        let _ = CONTEXT.set(Self { app, vm });
         Ok(())
     }
 
@@ -58,14 +60,14 @@ impl AndroidContext {
         let activity_ptr = self.app.activity_as_ptr();
         self.vm.attach_current_thread(|env| {
             // Safety: activity_as_ptr() is the raw JNI jobject for the current Activity.
-            let activity = unsafe { JObject::from_raw(&*env, activity_ptr as *mut _) };
+            let activity = unsafe { JObject::from_raw(&*env, activity_ptr.cast()) };
             f(env, &activity)
         })
     }
 
     /// Load a DEX and return a `Global` reference to the class loader.
     /// The global ref lives for the process lifetime when stored in a `OnceLock`.
-    pub fn load_dex(&self, dex_data: &[u8]) -> BridgeResult<Global<JObject<'static>>> {
+    pub fn load_dex(&self, dex_data: &'static [u8]) -> BridgeResult<Global<JObject<'static>>> {
         self.attach(|env, activity| {
             let loader = crate::dex::load_dex(env, activity, dex_data)?;
             Ok(env.new_global_ref(loader)?)

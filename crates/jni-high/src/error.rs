@@ -47,7 +47,7 @@ pub enum BridgeError {
         #[source]
         source: std::io::Error,
     },
-    /// An I/O error (e.g. writing the DEX temp file for the DexClassLoader fallback).
+    /// An I/O error (e.g. writing the DEX temp file for the `DexClassLoader` fallback).
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }

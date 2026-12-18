@@ -1,8 +1,12 @@
-use jni::objects::{JObject, JString};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JString},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// ISO 639-1 language code of the system default locale (e.g. `"en"`, `"pl"`, `"de"`).
 pub fn system_language() -> BridgeResult<String> {
@@ -36,6 +40,5 @@ fn jni_string_method(env: &mut jni::Env<'_>, obj: &JObject<'_>, method: &jni::st
     let result: JObject = env
         .call_method(obj, method, jni_sig!(() -> java.lang.String), &[])?
         .l()?;
-    let jstr: JString = unsafe { JString::from_raw(env, result.as_raw()) };
-    Ok(jstr.try_to_string(env)?)
+    Ok(env.cast_local::<JString>(result)?.try_to_string(env)?)
 }

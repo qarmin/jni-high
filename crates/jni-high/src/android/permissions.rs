@@ -1,9 +1,13 @@
-use jni::objects::{JObject, JValue};
-use jni::signature::RuntimeMethodSignature;
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+    signature::RuntimeMethodSignature,
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 pub(crate) const PERMISSION_PREFIX: &str = "android.permission.";
 
@@ -47,7 +51,7 @@ pub fn is_granted(permission: &str) -> BridgeResult<bool> {
 ///
 /// This is a fire-and-forget call: it opens the system permission dialog and returns
 /// immediately. The result is delivered via `Activity.onRequestPermissionsResult`,
-/// which NativeActivity does not expose directly - check `is_granted()` after the user
+/// which `NativeActivity` does not expose directly - check `is_granted()` after the user
 /// interacts with the dialog.
 ///
 /// `request_code` is passed back through `onRequestPermissionsResult` and can be any
@@ -60,7 +64,7 @@ pub fn request(permissions: &[&str], request_code: i32) -> BridgeResult<()> {
         return Ok(());
     }
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
-    let owned: Vec<String> = permissions.iter().map(|s| s.to_string()).collect();
+    let owned: Vec<String> = permissions.iter().map(std::string::ToString::to_string).collect();
     ctx.attach(|env, activity| {
         let string_class = env.find_class(jni_str!("java/lang/String"))?;
         let null_obj = JObject::null();
@@ -73,7 +77,7 @@ pub fn request(permissions: &[&str], request_code: i32) -> BridgeResult<()> {
         env.call_method(
             activity,
             jni_str!("requestPermissions"),
-            &sig.method_signature(),
+            sig.method_signature(),
             &[JValue::Object(array.as_ref()), JValue::Int(request_code)],
         )?;
         Ok(())
@@ -125,7 +129,12 @@ fn open_settings(action: &str, of_this_app: bool) -> BridgeResult<()> {
         )?;
         if of_this_app {
             let package: JObject = env
-                .call_method(activity, jni_str!("getPackageName"), jni_sig!(() -> java.lang.String), &[])?
+                .call_method(
+                    activity,
+                    jni_str!("getPackageName"),
+                    jni_sig!(() -> java.lang.String),
+                    &[],
+                )?
                 .l()?;
             let package = env.cast_local::<jni::objects::JString>(package)?.try_to_string(env)?;
             let text = env.new_string(format!("package:{package}"))?;

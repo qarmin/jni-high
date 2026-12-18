@@ -74,7 +74,7 @@ pub fn compile_dex(source: &Path, out_path: &Path) -> Result<(), DexError> {
 fn sdk_dir() -> Result<PathBuf, DexError> {
     SDK_VARIABLES
         .iter()
-        .find_map(|name| std::env::var_os(name))
+        .find_map(std::env::var_os)
         .map(PathBuf::from)
         .ok_or(DexError::SdkNotSet)
 }

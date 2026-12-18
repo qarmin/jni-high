@@ -3,7 +3,7 @@ use quote::quote;
 use syn::Type;
 
 /// Canonical representation of types supported by the bridge.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BridgeType {
     Bool,
     I8,
@@ -63,7 +63,7 @@ impl BridgeType {
         }
     }
 
-    /// Emit the `::jni_high::__private::JavaType` token for this type (used in MethodSignature args).
+    /// Emit the `::jni_high::__private::JavaType` token for this type (used in `MethodSignature` args).
     pub fn java_type_token(&self) -> TokenStream {
         match self {
             Self::Bool => quote!(::jni_high::__private::JavaType::Primitive(
@@ -264,5 +264,29 @@ impl BridgeType {
             Self::BorrowedStr => quote!(compile_error!("&str cannot be a return type")),
             Self::Unit => quote!(Ok(())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> syn::Result<BridgeType> {
+        BridgeType::from_syn(&syn::parse_str(text).unwrap())
+    }
+
+    #[test]
+    fn supported_types_map_to_their_jni_descriptors() {
+        assert_eq!(parse("i32").unwrap().jni_sig_char(), "I");
+        assert_eq!(parse("bool").unwrap().jni_sig_char(), "Z");
+        assert_eq!(parse("&str").unwrap().jni_sig_char(), "Ljava/lang/String;");
+        assert_eq!(parse("Option<String>").unwrap(), BridgeType::OptionString);
+        assert_eq!(parse("()").unwrap().jni_sig_char(), "V");
+    }
+
+    #[test]
+    fn other_types_are_refused_with_their_name() {
+        let error = parse("Vec<u8>").unwrap_err().to_string();
+        assert!(error.contains("Vec<u8>"), "{error}");
     }
 }

@@ -1,39 +1,34 @@
-use jni::Env;
-use jni::objects::{JClass, JObject, JString, JValue};
+use jni::{
+    Env, jni_sig, jni_str,
+    objects::{JClass, JObject, JString, JValue},
+};
 
-use crate::error::{BridgeError, BridgeResult};
+use crate::error::BridgeResult;
 
 /// Load a DEX into an `InMemoryDexClassLoader` (API 26+), falling back to
 /// `DexClassLoader` (writes a temp file) when the in-memory loader is unavailable.
 ///
 /// Returns a local reference to the class loader object. Callers must turn it
 /// into a `Global` ref before the JNI local frame is released.
-pub fn load_dex<'env>(env: &mut Env<'env>, activity: &JObject<'_>, dex_data: &[u8]) -> BridgeResult<JObject<'env>> {
-    let dex_buffer = unsafe { env.new_direct_byte_buffer(dex_data.as_ptr() as *mut _, dex_data.len()) }?;
+pub fn load_dex<'env>(
+    env: &mut Env<'env>,
+    activity: &JObject<'_>,
+    dex_data: &'static [u8],
+) -> BridgeResult<JObject<'env>> {
+    // SAFETY: `dex_data` is `'static`, so the buffer outlives the class loader that reads it.
+    let dex_buffer = unsafe { env.new_direct_byte_buffer(dex_data.as_ptr().cast_mut(), dex_data.len()) }?;
     let parent_loader = env
         .call_method(
             activity,
-            unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"getClassLoader") },
-            unsafe {
-                jni::signature::MethodSignature::from_raw_parts(
-                    jni::strings::JNIStr::from_cstr_unchecked(c"()Ljava/lang/ClassLoader;"),
-                    &[],
-                    jni::signature::JavaType::Object,
-                )
-            },
+            jni_str!("getClassLoader"),
+            jni_sig!(() -> java.lang.ClassLoader),
             &[],
         )?
         .l()?;
 
     match env.new_object(
-        unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"dalvik/system/InMemoryDexClassLoader") },
-        unsafe {
-            jni::signature::MethodSignature::from_raw_parts(
-                jni::strings::JNIStr::from_cstr_unchecked(c"(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
-                &[jni::signature::JavaType::Object, jni::signature::JavaType::Object],
-                jni::signature::JavaType::Primitive(jni::signature::Primitive::Void),
-            )
-        },
+        jni_str!("dalvik/system/InMemoryDexClassLoader"),
+        jni_sig!((buffer: java.nio.ByteBuffer, parent: java.lang.ClassLoader) -> void),
         &[JValue::Object(&dex_buffer), JValue::Object(&parent_loader)],
     ) {
         Ok(loader) => {
@@ -42,7 +37,7 @@ pub fn load_dex<'env>(env: &mut Env<'env>, activity: &JObject<'_>, dex_data: &[u
         }
         Err(e) => {
             log::debug!("jni-high: InMemoryDexClassLoader failed ({e:?}), trying DexClassLoader");
-            let _ = env.exception_clear();
+            env.exception_clear();
             fallback_dex_loader(env, activity, dex_data, &parent_loader)
         }
     }
@@ -54,58 +49,32 @@ fn fallback_dex_loader<'env>(
     dex_data: &[u8],
     parent_loader: &JObject<'_>,
 ) -> BridgeResult<JObject<'env>> {
-    let cache_dir_obj = env
-        .call_method(
-            activity,
-            unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"getCodeCacheDir") },
-            unsafe {
-                jni::signature::MethodSignature::from_raw_parts(
-                    jni::strings::JNIStr::from_cstr_unchecked(c"()Ljava/io/File;"),
-                    &[],
-                    jni::signature::JavaType::Object,
-                )
-            },
-            &[],
-        )?
+    let cache_dir = env
+        .call_method(activity, jni_str!("getCodeCacheDir"), jni_sig!(() -> java.io.File), &[])?
         .l()?;
     let path_obj = env
         .call_method(
-            &cache_dir_obj,
-            unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"getAbsolutePath") },
-            unsafe {
-                jni::signature::MethodSignature::from_raw_parts(
-                    jni::strings::JNIStr::from_cstr_unchecked(c"()Ljava/lang/String;"),
-                    &[],
-                    jni::signature::JavaType::Object,
-                )
-            },
+            &cache_dir,
+            jni_str!("getAbsolutePath"),
+            jni_sig!(() -> java.lang.String),
             &[],
         )?
         .l()?;
-    let j_path_str: JString = unsafe { JString::from_raw(env, path_obj.as_raw()) };
-    let path_str = j_path_str.try_to_string(env).map_err(BridgeError::from)?;
+    let path_str = env.cast_local::<JString>(path_obj)?.try_to_string(env)?;
     let dex_path = format!("{path_str}/jni_high_bridge.dex");
     let oats_path = format!("{path_str}/oats");
-    std::fs::write(&dex_path, dex_data).map_err(BridgeError::Io)?;
+    std::fs::write(&dex_path, dex_data)?;
     let _ = std::fs::create_dir(&oats_path);
     let j_dex = env.new_string(&dex_path)?;
     let j_oats = env.new_string(&oats_path)?;
     let loader = env.new_object(
-        unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"dalvik/system/DexClassLoader") },
-        unsafe {
-            jni::signature::MethodSignature::from_raw_parts(
-                jni::strings::JNIStr::from_cstr_unchecked(
-                    c"(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/ClassLoader;)V",
-                ),
-                &[
-                    jni::signature::JavaType::Object,
-                    jni::signature::JavaType::Object,
-                    jni::signature::JavaType::Object,
-                    jni::signature::JavaType::Object,
-                ],
-                jni::signature::JavaType::Primitive(jni::signature::Primitive::Void),
-            )
-        },
+        jni_str!("dalvik/system/DexClassLoader"),
+        jni_sig!((
+            dex_path: java.lang.String,
+            optimized_dir: java.lang.String,
+            library_path: java.lang.String,
+            parent: java.lang.ClassLoader
+        ) -> void),
         &[
             JValue::Object(&j_dex),
             JValue::Object(&j_oats),
@@ -130,16 +99,10 @@ pub fn find_class_in_loader<'env>(
     let class_obj = env
         .call_method(
             loader,
-            unsafe { jni::strings::JNIStr::from_cstr_unchecked(c"findClass") },
-            unsafe {
-                jni::signature::MethodSignature::from_raw_parts(
-                    jni::strings::JNIStr::from_cstr_unchecked(c"(Ljava/lang/String;)Ljava/lang/Class;"),
-                    &[jni::signature::JavaType::Object],
-                    jni::signature::JavaType::Object,
-                )
-            },
+            jni_str!("findClass"),
+            jni_sig!((name: java.lang.String) -> java.lang.Class),
             &[JValue::Object(&class_name_jstr)],
         )?
         .l()?;
-    Ok(unsafe { JClass::from_raw(env, class_obj.as_raw()) })
+    Ok(env.cast_local::<JClass>(class_obj)?)
 }

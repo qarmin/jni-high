@@ -1,6 +1,8 @@
-use syn::parse::{Parse, ParseStream};
-use syn::punctuated::Punctuated;
-use syn::{Attribute, Expr, Ident, LitStr, Token, Type};
+use syn::{
+    Attribute, Expr, Ident, LitStr, Token, Type,
+    parse::{Parse, ParseStream},
+    punctuated::Punctuated,
+};
 
 // ---- DSL AST ----------------------------------------------------------------
 
