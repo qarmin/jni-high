@@ -12,7 +12,8 @@ use crate::{
 /// Vibrate for `duration_ms` milliseconds.
 ///
 /// Uses `VibrationEffect.createOneShot` on API >= 26, falls back to `Vibrator.vibrate(long)` on older.
-/// Requires `android.permission.VIBRATE` in the manifest.
+/// Requires `android.permission.VIBRATE` in the manifest. Some systems (Motorola) have a master "Vibration" switch,
+/// `Settings.System.vibrate_on`; while it is off they drop the vibration though the call succeeds (see `debug_info`).
 pub fn vibrate(duration_ms: u64) -> BridgeResult<()> {
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
     ctx.attach(|env, activity| {
