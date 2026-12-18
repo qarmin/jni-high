@@ -4,6 +4,7 @@ pub mod browser;
 pub mod clipboard;
 pub mod connectivity;
 pub mod device;
+pub mod documents;
 pub mod insets;
 pub mod locale;
 pub mod notifications;

@@ -36,6 +36,8 @@ android_bridge! {
         java_name = "io.github.jni_high.ResultFragment",
 
         static fn launch_action(action: &str, request_code: i32);
+        static fn launch_pick(mime_type: &str, multiple: bool, request_code: i32);
+        static fn copy_to_directory(address: &str, directory: &str) -> String;
         static fn ask_permissions(names: &str, request_code: i32);
 
         callback fn deliver_activity(request_code: i32, ok: bool, uri: Option<String>);
@@ -50,6 +52,8 @@ pub struct ActivityOutcome {
     pub ok: bool,
     /// `Intent.getData()` as text (the tree of a directory chooser, a document).
     pub uri: Option<String>,
+    /// Every address chosen (a multiple choice of documents), the first of them is `uri`.
+    pub uris: Vec<String>,
 }
 
 /// What the user answered to a permission dialog: every permission by its full name and whether it is granted.
@@ -71,7 +75,9 @@ fn install_handlers() {
     HANDLERS.call_once(|| {
         ResultFragment::set_deliver_activity(|code, ok, uri| {
             if let Some(Pending::Activity(sender)) = take(code) {
-                let _ = sender.send(ActivityOutcome { ok, uri });
+                let uris = uri.as_deref().map(split_addresses).unwrap_or_default();
+                let uri = uris.first().cloned();
+                let _ = sender.send(ActivityOutcome { ok, uri, uris });
             }
         });
         ResultFragment::set_deliver_permissions(|code, answers| {
@@ -95,6 +101,14 @@ fn register(pending: Pending) -> i32 {
         .unwrap_or_else(PoisonError::into_inner)
         .insert(code, pending);
     code
+}
+
+fn split_addresses(addresses: &str) -> Vec<String> {
+    addresses
+        .split(LINE)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn parse_answers(answers: &str) -> Vec<(String, bool)> {
@@ -121,6 +135,38 @@ pub fn start_action_for_result(action: &str) -> BridgeResult<Receiver<ActivityOu
         take(code);
     })?;
     Ok(receiver)
+}
+
+/// Opens the system document chooser (`ACTION_OPEN_DOCUMENT`) for documents of `mime_type` (`*/*` for any, `image/*`)
+/// and returns the channel its answer comes on; `ActivityOutcome::uris` holds every chosen `content://` address.
+/// Block on `recv` from a worker thread. `documents::pick_files` does this and copies the files too.
+///
+/// # Errors
+///
+/// As `start_action_for_result`.
+pub fn start_pick_for_result(mime_type: &str, multiple: bool) -> BridgeResult<Receiver<ActivityOutcome>> {
+    AndroidContext::current()?;
+    let (sender, receiver) = channel();
+    install_handlers();
+    let code = register(Pending::Activity(sender));
+    ResultFragment::launch_pick(mime_type, multiple, code).inspect_err(|_| {
+        take(code);
+    })?;
+    Ok(receiver)
+}
+
+/// Copies the document behind a `content://` address into `directory` (made when missing) under its display name, or
+/// "name (1).ext" when that exists, and returns the path of the copy. Blocks while it copies: a worker thread.
+///
+/// # Errors
+///
+/// A missing context, an address that is not readable (the grant of a chooser answer lasts while the process lives).
+pub fn copy_document(address: &str, directory: &std::path::Path) -> BridgeResult<std::path::PathBuf> {
+    AndroidContext::current()?;
+    let directory = directory
+        .to_str()
+        .ok_or(BridgeError::Unavailable("a directory path that is not UTF-8"))?;
+    ResultFragment::copy_to_directory(address, directory).map(Into::into)
 }
 
 /// Shows the system directory chooser and waits for the answer: the tree's `content://` address, or `None` when the
@@ -177,6 +223,15 @@ pub fn request_permissions_for_result(names: &[&str]) -> BridgeResult<Receiver<P
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn addresses_are_one_per_line() {
+        assert_eq!(
+            split_addresses("content://a/1\ncontent://a/2"),
+            ["content://a/1", "content://a/2"]
+        );
+        assert!(split_addresses("").is_empty());
+    }
 
     #[test]
     fn answers_are_one_permission_per_line() {

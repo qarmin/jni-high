@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use jni_high::{
-    android::{activity_result, device, insets, notifications, permissions, share, system_bars, vibration},
+    android::{activity_result, device, documents, insets, notifications, permissions, share, system_bars, vibration},
     android_bridge,
 };
 
@@ -37,6 +37,8 @@ pub fn run() {
     report("permission_dialog", ask_notifications());
     log::info!("directory chooser: waiting for the user");
     report("pick_directory", activity_result::pick_directory());
+    log::info!("document chooser: waiting for the user (choose one or two files)");
+    report("pick_files", documents::pick_files(documents::ANY_MIME_TYPE, true, &std::env::temp_dir().join("picked")));
     report("share_file", share_a_file());
     log::info!("probe: done");
 }

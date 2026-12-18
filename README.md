@@ -52,6 +52,7 @@ The `dex` field embeds a pre-compiled `.dex` file (compiled from a small Java/Ko
   | Module                     | Purpose                                                                     |
   |----------------------------|-----------------------------------------------------------------------------|
   | `android::activity`        | App-private files/cache directories, foreground check                       |
+  | `android::documents` | Document chooser (`ACTION_OPEN_DOCUMENT`, one or many) with the chosen files copied through `ContentResolver` into a directory of the app |
   | `android::activity_result` | Answers of started activities and permission dialogs: directory chooser, permission requests |
   | `android::browser`         | Open a URL in the system browser                                            |
   | `android::clipboard`       | Read/write the system clipboard                                             |
