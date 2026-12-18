@@ -171,8 +171,9 @@ pub fn debug_info() -> BridgeResult<String> {
             }
         };
 
+        let vibrate_on = vibrate_on_setting(env, activity)?;
         Ok(format!(
-            "SDK={sdk} hasVibrator={has_vib} ampCtrl={amp_ctrl} VIBRATE={} ringer={ringer}",
+            "SDK={sdk} hasVibrator={has_vib} ampCtrl={amp_ctrl} VIBRATE={} ringer={ringer} vibrate_on={vibrate_on}",
             if perm_ok { "ok" } else { "DENIED!" }
         ))
     })
@@ -228,6 +229,36 @@ fn vibrate_with_effect(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_
         &[JValue::Object(&effect)],
     )?;
     Ok(())
+}
+
+/// `Settings.System.vibrate_on`, the master "Vibration" switch of some systems (Motorola): with 0 the system drops the
+/// vibrations of apps (`ignored_for_settings` in `dumpsys vibrator_manager`) however they are asked for.
+fn vibrate_on_setting(env: &mut jni::Env<'_>, activity: &JObject<'_>) -> BridgeResult<bool> {
+    const DEFAULT_ON: i32 = 1;
+    let resolver: JObject = env
+        .call_method(
+            activity,
+            jni_str!("getContentResolver"),
+            jni_sig!(() -> android.content.ContentResolver),
+            &[],
+        )?
+        .l()?;
+    let name = env.new_string("vibrate_on")?;
+    let get_int = RuntimeMethodSignature::from_str("(Landroid/content/ContentResolver;Ljava/lang/String;I)I")
+        .expect("valid JNI signature");
+    Ok(env
+        .call_static_method(
+            jni_str!("android/provider/Settings$System"),
+            jni_str!("getInt"),
+            get_int.method_signature(),
+            &[
+                JValue::Object(&resolver),
+                JValue::Object(&name),
+                JValue::Int(DEFAULT_ON),
+            ],
+        )?
+        .i()?
+        != 0)
 }
 
 fn vibrate_legacy(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_ms: u64) -> BridgeResult<()> {

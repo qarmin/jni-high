@@ -10,6 +10,7 @@ use crate::{
 };
 
 /// App-private filesystem paths. Filled in before `AndroidContext::init` is called.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppDirs {
     /// Equivalent of `Context.getFilesDir().getAbsolutePath()`.
     pub files_dir: String,

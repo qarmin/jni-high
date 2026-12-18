@@ -10,6 +10,7 @@ use crate::{
 };
 
 /// Basic device and OS information read from `android.os.Build`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     pub manufacturer: String,
     pub model: String,
