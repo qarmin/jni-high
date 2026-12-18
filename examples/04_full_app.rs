@@ -54,7 +54,7 @@ android_bridge! {
 pub fn init(app: android_activity::AndroidApp) {
     // Initialize the singleton. Must happen before any bridge call.
     // DEX loading, class lookup, and native registration are deferred to first use.
-    AndroidContext::init(app);
+    AndroidContext::init(app).log_err("init");
 
     // Register callback handlers upfront.
     // These can be replaced at any time with set_* methods.

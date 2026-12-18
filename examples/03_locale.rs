@@ -48,7 +48,7 @@ android_bridge! {
 // --- Initialization ----------------------------------------------------------
 
 pub fn init(app: android_activity::AndroidApp) {
-    AndroidContext::init(app);
+    AndroidContext::init(app).log_err("init");
 }
 
 // --- Call sites --------------------------------------------------------------

@@ -44,7 +44,7 @@ android_bridge! {
 
 pub fn init(app: android_activity::AndroidApp) {
     // One-time setup. DEX loading and native registration happen lazily on first use.
-    AndroidContext::init(app);
+    AndroidContext::init(app).log_err("init");
 
     // Register the callback handler. Can be changed at any time, even from another thread.
     FilePicker::set_on_directory_picked(|path, is_include| {
