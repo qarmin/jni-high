@@ -39,6 +39,30 @@ pub fn app_dirs(app: &android_activity::AndroidApp) -> BridgeResult<AppDirs> {
     .map_err(BridgeError::from)
 }
 
+/// `Context.getFilesDir()` of the initialized activity, as a path.
+///
+/// # Errors
+///
+/// `ContextNotInitialized` before `AndroidContext::init`, or a JNI error.
+pub fn files_dir() -> BridgeResult<std::path::PathBuf> {
+    private_dir(jni_str!("getFilesDir"))
+}
+
+/// `Context.getCacheDir()` of the initialized activity, as a path.
+///
+/// # Errors
+///
+/// As `files_dir`.
+pub fn cache_dir() -> BridgeResult<std::path::PathBuf> {
+    private_dir(jni_str!("getCacheDir"))
+}
+
+fn private_dir(method: &jni::strings::JNIStr) -> BridgeResult<std::path::PathBuf> {
+    let path = AndroidContext::current()?
+        .attach(|env, activity| dir_absolute_path(env, activity, method).map_err(BridgeError::from))?;
+    Ok(path.into())
+}
+
 fn dir_absolute_path(
     env: &mut jni::Env<'_>,
     activity: &JObject<'_>,
