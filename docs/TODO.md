@@ -5,13 +5,10 @@
 - A generic start-for-result with extras; only the version that takes an action string exists, and the macro cannot express an `Intent` builder.
 - `FileProvider` based sharing needs a manifest entry, so it is not possible with cargo-apk alone.
 - Cargo features to switch off helper modules.
-- Vibration: on the maintainer's device (moto g15 power, API 35) every vibration of an app is dropped by the system (`ignored_for_settings`) because the master switch `Settings.System.vibrate_on` is 0 (`vibration::debug_info` reports it); the motor works (`cmd vibrator_manager synced -f oneshot 800 255`). With the switch on `vibrate`, `click` and `haptic_tick` are all felt (checked by hand).
+- A fragment dropped when the process dies while a chooser is open (the system restores it by class name and the app's class loader does not know it).
 
 ## Verify
 
-- `documents::pick_files` on a device (moto g15 power, API 35): checked, one 17.6 MB file byte-exact, four files in one choice and the number added to a repeated name.
-
 - `dex` fallback to `DexClassLoader` on Android below 8: never run.
-- `system_bars::set_light` on a device (moto g15 power): the call succeeds on the main thread (`AndroidContext::attach_on_main_thread`), the visual effect was not looked at.
-- The permission dialog and the directory chooser on a locked or sleeping device (API 35, moto g15 power): the request no longer crashes the process (`commitNowAllowingStateLoss`, Java errors answered as a failure), the permission answer and `pick_directory` (returned `/storage/emulated/0/Pictures`) and `share_file` were observed working there.
-- the `game-activity` feature and Android below API 35: not run (the checks so far are an API 35 emulator and a moto g15 power through `just probe` and `scripts/android_probe_step.sh`).
+- The `game-activity` feature and Android below API 35: not run. The checks so far are an API 35 emulator and a moto g15 power (API 35) through `just probe` and `scripts/android_probe_step.sh <step>`.
+- A vibration needs the system's master switch `Settings.System.vibrate_on` on (a moto g15 power ships it off and drops every vibration of an app as `ignored_for_settings`; `vibration::debug_info` reports it); mention it in the README of the module.
