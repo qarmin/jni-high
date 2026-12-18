@@ -202,7 +202,7 @@ fn generate_register_fn(
         return Ok(quote! {
             fn __register_natives(
                 _loader: &::jni_high::__private::JObject<'_>,
-                _env: &mut ::jni::Env<'_>,
+                _env: &mut ::jni_high::__private::Env<'_>,
             ) -> ::jni_high::BridgeResult<()> {
                 Ok(())
             }

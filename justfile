@@ -1,39 +1,149 @@
-set export := true
+set export
+set shell := ["bash", "-euo", "pipefail", "-c"]
 
-adb          := "adb"
+adb := "adb"
 demo_package := "io.github.jni_high.demo"
 demo_activity := "android.app.NativeActivity"
-demo_apk     := "examples/demo/target/debug/apk/jni_high_demo.apk"
+demo_apk := "examples/demo/target/debug/apk/jni_high_demo.apk"
 demo_apk_rel := "examples/demo/target/release/apk/jni_high_demo.apk"
+android_target := "aarch64-linux-android"
 
-# Check the library crates (no Slint, fast)
-default: check
+# Long recipes run through it, so their duration lands in tmp/logs/timings.tsv.
+timed := justfile_directory() / "scripts/timed.sh"
 
+default:
+    @just --list
+
+## fix
+# `fix` formats and autofixes, the last step before a commit. `fix-noformat` is for the edit loop: no formatter, so lines already read stay where they are. `lint` only checks, exactly like CI.
+
+# nightly fmt + clippy --fix + nightly fmt + stable fmt
+[group('fix')]
+fix:
+    "{{ timed }}" fix "{{ just_executable() }}" _fix
+
+# clippy --fix without any formatter
+[group('fix')]
+fix-noformat:
+    cargo clippy --workspace --fix --allow-dirty --allow-staged --all-features --all-targets
+
+# stable fmt check + clippy with warnings as errors on the host and the Android target, changes nothing
+[group('fix')]
+lint:
+    "{{ timed }}" lint "{{ just_executable() }}" _lint
+
+[private]
+_fix:
+    cargo +nightly fmt --all
+    cargo clippy --workspace --fix --allow-dirty --allow-staged --all-features --all-targets
+    cargo +nightly fmt --all
+    # Stable has the last word; it warns about the nightly-only options of .rustfmt.toml, harmless noise.
+    cargo fmt --all 2>/dev/null
+
+[private]
+_lint:
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
+    cargo clippy --target {{ android_target }} -p jni-high --features native-activity -- -D warnings
+
+# cargo check of the library crates on the host (the Android modules are cfg-gated, see check-android)
+[group('fix')]
 check:
     cargo check --workspace
 
-# format + clippy
-fix:
-    cargo +nightly fmt
-    cargo clippy --fix --allow-dirty --allow-staged --all-features --all-targets
-    cargo +nightly fmt
-    cargo fmt
+# cargo check of the library for the Android target (no NDK needed)
+[group('fix')]
+check-android:
+    cargo check --target {{ android_target }} -p jni-high --features native-activity
 
-fixn:
-    cargo +nightly fmt
-    cargo +nightly clippy --fix --allow-dirty --allow-staged --all-features --all-targets
-    cargo +nightly fmt
-    cargo fmt
+## test
 
-# Check the demo crate on desktop (includes Slint compilation)
-check-demo:
-    cargo check --manifest-path examples/demo/Cargo.toml
+# unit tests of the host-testable logic (the Android calls need a device: see `probe`)
+[group('test')]
+test *args:
+    "{{ timed }}" test cargo test --workspace --all-features --all-targets {{ args }}
 
-# Run the demo on desktop
+# builds examples/probe, installs it on a device or a headless emulator and starts it; follow with `adb logcat -s probe`
+[group('test')]
+probe *args:
+    scripts/android_probe.sh {{ args }}
+
+## run
+
+# the demo app on the desktop (includes Slint compilation)
+[group('run')]
 run:
     cargo run --manifest-path examples/demo/Cargo.toml --bin jni-high-demo
 
+# check the demo crate on the desktop
+[group('run')]
+check-demo:
+    cargo check --manifest-path examples/demo/Cargo.toml
+
+## android
+
+# rebuild crates/jni-high/dex/result_fragment.dex from crates/jni-high/java (javac and the SDK's d8)
+[group('android')]
+dex:
+    scripts/android_dex.sh
+
+## setup
+
+# Bumps only incompatible (major) version requirements, compatible ones are left to `cargo update` (needs cargo-edit)
+[group('setup')]
+upgrade:
+    cargo upgrade --compatible ignore --incompatible allow
+    cargo update
+
+# read-only health check
+[group('setup')]
+doctor:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    fail=0
+    check() {
+        local name="$1"; shift
+        local out
+        if out="$("$@" 2>&1)"; then
+            printf "  [OK]      %-32s %s\n" "${name}" "$(head -n1 <<<"${out}")"
+        else
+            printf "  [MISSING] %s\n" "${name}"
+            fail=$((fail + 1))
+        fi
+    }
+    check "rustc"             rustc --version
+    check "nightly rustfmt"   rustup run nightly cargo fmt --version
+    check "clippy"            cargo clippy --version
+    check "target ${android_target}" bash -c "rustup target list --installed | grep -q ${android_target}"
+    check "cargo-apk (demo, probe)"  cargo apk --help
+    check "javac (just dex)"  javac -version
+    check "ANDROID_HOME"      bash -c 'test -d "${ANDROID_HOME:-}"'
+    ((fail == 0)) && echo "All good." || { echo "${fail} tools are missing - run 'just setup'."; exit 1; }
+
+# installs whatever `doctor` flagged as missing (Rust-level tools only)
+[group('setup')]
+setup:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rustup toolchain list | grep -q '^nightly' || rustup toolchain install nightly --profile minimal
+    rustup component add rustfmt --toolchain nightly
+    rustup component add clippy
+    rustup target add {{ android_target }} x86_64-linux-android
+    command -v cargo-apk >/dev/null 2>&1 || cargo install cargo-apk --locked
+    command -v cargo-upgrade >/dev/null 2>&1 || cargo install cargo-edit --locked
+    echo "Done - run 'just doctor' to verify."
+
+# nightly toolchain pieces the ASAN demo build needs
+[group('setup')]
+setup_sanitizer:
+    rustup install nightly
+    rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
+    rustup component add llvm-tools-preview --toolchain nightly-x86_64-unknown-linux-gnu
+
+## demo
+
 # Debug build + install + launch on connected Android device
+[group('android')]
 demo:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -45,6 +155,7 @@ demo:
     {{adb}} logcat -v time "jni-high-demo:V" "RustStdoutStderr:V" "*:S"
 
 # Release build + install + launch
+[group('android')]
 demor:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -55,11 +166,13 @@ demor:
     {{adb}} shell am start -n {{demo_package}}/{{demo_activity}}
 
 # Logcat for the normal demo (app logs only)
+[group('android')]
 log:
     {{adb}} logcat -v time "jni-high-demo:V" "RustStdoutStderr:V" "*:S"
 
 # Logcat for the ASAN demo build - includes crash daemon, ASAN reports, app logs.
 # Run this in a separate terminal while the app is running.
+[group('android')]
 log_asan:
     {{adb}} logcat -v time "jni-high-demo:V" "RustStdoutStderr:V" "DEBUG:V" "libc:V" "crash_dump:V" "tombstoned:V" "ActivityManager:I" "*:S"
 
@@ -77,6 +190,7 @@ log_asan:
 #   ANDROID_NDK_HOME - path to NDK root (e.g. $ANDROID_HOME/ndk/26.3.11579264)
 #   ANDROID_HOME     - path to Android SDK root
 #   adb in PATH, debug keystore at ~/.android/debug.keystore
+[group('android')]
 demo_asan smoke="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -149,24 +263,9 @@ demo_asan smoke="":
     echo "--- tombstone (most recent crash, if any) ---"
     {{adb}} shell "ls -t /data/tombstones/ 2>/dev/null | head -1 | xargs -I{} cat /data/tombstones/{} 2>/dev/null" || true
 
-upgrade:
-    cargo +nightly -Z unstable-options update --breaking
-    cargo update
-
-# init = one-time bootstrap of a fresh checkout; sync = re-sync after pulling.
-init:
-    cargo fetch
-
-sync:
-    cargo fetch
-
-setup_sanitizer:
-    rustup install nightly
-    rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
-    rustup component add llvm-tools-preview --toolchain nightly-x86_64-unknown-linux-gnu
-
 # Symbolize the most recent tombstone from the device.
 # Pass an optional path to a saved tombstone file instead.
+[group('android')]
 demo_symbolize file="":
     #!/usr/bin/env bash
     set -euo pipefail

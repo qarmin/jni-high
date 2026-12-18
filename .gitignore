@@ -5,3 +5,5 @@ reference
 /jni-rs
 .claude
 
+tmp/
+core.[0-9]*

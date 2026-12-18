@@ -1,0 +1,45 @@
+[workspace]
+# Stand-alone workspace, like the demo: cargo-apk builds it alone and nothing here joins the library's tree.
+
+[package]
+name = "jni-high-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6.1", features = ["native-activity"] }
+android_logger = "0.15.1"
+jni-high = { path = "../../crates/jni-high", version = "0.1.0", features = ["native-activity"] }
+log = "0.4.35"
+
+[build-dependencies]
+jni-high-build = { path = "../../crates/jni-high-build", version = "0.1.0" }
+
+[package.metadata.android]
+package = "io.github.jni_high.probe"
+apk_name = "jni-high-probe"
+build_targets = ["x86_64-linux-android", "aarch64-linux-android"]
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 35
+
+[package.metadata.android.application]
+label = "jni-high probe"
+
+[package.metadata.android.application.activity]
+config_changes = "orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.POST_NOTIFICATIONS"
+
+# A throwaway key made by scripts/android_probe.sh for sideloading the test build.
+[package.metadata.android.signing.phone]
+path = "../../tmp/android/phone.keystore"
+keystore_password = "android"
