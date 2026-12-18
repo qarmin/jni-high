@@ -1,4 +1,4 @@
-use jni::jni_str;
+use jni::{jni_sig, jni_str};
 use jni::objects::{JObject, JString};
 use jni::signature::{FieldSignature, RuntimeFieldSignature};
 
@@ -50,4 +50,33 @@ fn read_string(
     // Safety: the field is declared as java.lang.String in the Android SDK.
     let jstr: JString = unsafe { JString::from_raw(env, obj.as_raw()) };
     Ok(jstr.try_to_string(env)?)
+}
+
+/// `Build.HARDWARE` values of the Android emulator.
+const EMULATOR_HARDWARE: [&str; 2] = ["ranchu", "goldfish"];
+
+/// `Build.VERSION.SDK_INT`: the API level of the system.
+pub fn sdk_int() -> BridgeResult<i32> {
+    let ctx = AndroidContext::current()?;
+    ctx.attach(|env, _activity| {
+        Ok(env
+            .get_static_field(jni_str!("android/os/Build$VERSION"), jni_str!("SDK_INT"), jni_sig!(int))?
+            .i()?)
+    })
+}
+
+/// Whether this is the Android emulator, where the GPU drivers of the host are not those of a phone.
+pub fn is_emulator() -> BridgeResult<bool> {
+    let ctx = AndroidContext::current()?;
+    ctx.attach(|env, _activity| {
+        let hardware: JObject = env
+            .get_static_field(
+                jni_str!("android/os/Build"),
+                jni_str!("HARDWARE"),
+                jni_sig!(java.lang.String),
+            )?
+            .l()?;
+        let hardware = env.cast_local::<JString>(hardware)?.try_to_string(env)?;
+        Ok(EMULATOR_HARDWARE.contains(&hardware.as_str()))
+    })
 }

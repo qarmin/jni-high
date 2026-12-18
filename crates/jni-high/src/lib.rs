@@ -1,4 +1,9 @@
+// The bridge macro names this crate by path, also where the crate uses it on itself.
+#[cfg(target_os = "android")]
+extern crate self as jni_high;
+
 pub mod error;
+pub mod storage;
 
 #[cfg(target_os = "android")]
 pub mod android;

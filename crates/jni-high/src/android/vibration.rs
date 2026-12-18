@@ -78,6 +78,28 @@ fn vibrate_predefined(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, effect_id:
     Ok(())
 }
 
+/// System touch feedback (the virtual key tick) on the activity's decor view. Needs no permission and no vibrator
+/// access, so it works where `vibrate` is suppressed; it follows the user's "touch feedback" setting.
+pub fn haptic_tick() -> BridgeResult<()> {
+    const HAPTIC_VIRTUAL_KEY: i32 = 1;
+    let ctx = AndroidContext::current()?;
+    ctx.attach(|env, activity| {
+        let window: JObject = env
+            .call_method(activity, jni_str!("getWindow"), jni_sig!(() -> android.view.Window), &[])?
+            .l()?;
+        let decor: JObject = env
+            .call_method(&window, jni_str!("getDecorView"), jni_sig!(() -> android.view.View), &[])?
+            .l()?;
+        env.call_method(
+            &decor,
+            jni_str!("performHapticFeedback"),
+            jni_sig!((feedback: int) -> boolean),
+            &[JValue::Int(HAPTIC_VIRTUAL_KEY)],
+        )?;
+        Ok(())
+    })
+}
+
 /// Returns a diagnostic string useful when `vibrate()` succeeds but no vibration is felt.
 ///
 /// Reports: SDK, hasVibrator, hasAmplitudeControl, VIBRATE permission, and ringer mode.

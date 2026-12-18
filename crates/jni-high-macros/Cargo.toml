@@ -6,7 +6,6 @@ rust-version.workspace = true
 authors = ["Rafał Mikrut <mikrutrafal@protonmail.com>"]
 description = "Proc macro powering jni-high's android_bridge! - internal implementation detail, not for direct use"
 license = "MIT OR Apache-2.0"
-homepage = "https://github.com/qarmin/jni-high"
 repository = "https://github.com/qarmin/jni-high"
 
 [lints]

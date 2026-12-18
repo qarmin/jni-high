@@ -15,15 +15,28 @@ pub struct AndroidContext {
 impl AndroidContext {
     /// Initialize the singleton. Must be called once at app startup.
     /// Subsequent calls are silently ignored.
-    pub fn init(app: android_activity::AndroidApp) {
+    ///
+    /// # Errors
+    ///
+    /// `VmNotAvailable` when the app has no Java VM pointer yet.
+    pub fn init(app: android_activity::AndroidApp) -> BridgeResult<()> {
         let vm_ptr = app.vm_as_ptr();
-        assert!(
-            !vm_ptr.is_null(),
-            "jni-high: AndroidApp has a null JVM pointer at init time"
-        );
-        // Safety: ptr comes from android-activity which guarantees it is a valid JavaVM.
-        let vm = unsafe { JavaVM::from_raw(vm_ptr as *mut _) };
+        if vm_ptr.is_null() {
+            return Err(BridgeError::VmNotAvailable);
+        }
+        // SAFETY: the pointer comes from android-activity, which guarantees a valid JavaVM; it is non-null as checked.
+        let vm = unsafe { JavaVM::from_raw(vm_ptr.cast()) };
         let _ = CONTEXT.set(AndroidContext { app, vm });
+        Ok(())
+    }
+
+    /// The context made by `init`.
+    ///
+    /// # Errors
+    ///
+    /// `ContextNotInitialized` before `init`.
+    pub fn current() -> BridgeResult<&'static Self> {
+        Self::get().ok_or(BridgeError::ContextNotInitialized)
     }
 
     /// Get the singleton, or `None` if `init` was never called.

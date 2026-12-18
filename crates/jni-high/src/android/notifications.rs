@@ -31,6 +31,18 @@ pub fn are_enabled() -> BridgeResult<bool> {
     })
 }
 
+const API_NOTIFICATION_PERMISSION: i32 = 33;
+
+/// Shows the system dialog that asks for the notification permission (Android 13 and newer) and returns the channel
+/// the answer comes on. `None` when there is nothing to ask: older Android, or the permission is already granted.
+/// Without the permission `try_send` posts into the void; `POST_NOTIFICATIONS` must be in the manifest.
+pub fn ask_permission() -> BridgeResult<Option<std::sync::mpsc::Receiver<super::activity_result::PermissionOutcome>>> {
+    if super::device::sdk_int()? < API_NOTIFICATION_PERMISSION || super::permissions::is_granted(super::permissions::POST_NOTIFICATIONS)? {
+        return Ok(None);
+    }
+    super::activity_result::request_permissions_for_result(&[super::permissions::POST_NOTIFICATIONS]).map(Some)
+}
+
 /// Opens the system notification settings screen for this app.
 pub fn open_settings() -> BridgeResult<()> {
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
