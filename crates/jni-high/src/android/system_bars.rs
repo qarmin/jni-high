@@ -21,7 +21,7 @@ const TRANSPARENT: i32 = 0;
 pub fn set_light(light: bool) -> BridgeResult<()> {
     let sdk = super::device::sdk_int()?;
     let ctx = AndroidContext::current()?;
-    ctx.attach(|env, activity| {
+    ctx.attach_on_main_thread(move |env, activity| {
         let window: JObject = env
             .call_method(
                 activity,

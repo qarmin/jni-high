@@ -65,6 +65,32 @@ impl AndroidContext {
         })
     }
 
+    /// Like `attach`, but the closure runs on the Java main (UI) thread and the call waits for its result: views
+    /// and windows may be touched only there. The Rust thread of a `NativeActivity` is not the main thread, so
+    /// never call this from a closure that already runs on the main thread (it would wait for itself).
+    ///
+    /// # Errors
+    ///
+    /// `VmNotAvailable` when the app is paused, `NoAnswer` when the main thread did not run the closure within
+    /// `MAIN_THREAD_TIMEOUT`.
+    pub fn attach_on_main_thread<F, T>(&self, f: F) -> BridgeResult<T>
+    where
+        F: FnOnce(&mut jni::Env<'_>, &JObject<'_>) -> BridgeResult<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        if self.app.vm_as_ptr().is_null() {
+            return Err(BridgeError::VmNotAvailable);
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.app.run_on_java_main_thread(Box::new(move || {
+            let result = Self::current().and_then(|context| context.attach(f));
+            let _ = sender.send(result);
+        }));
+        receiver
+            .recv_timeout(MAIN_THREAD_TIMEOUT)
+            .map_err(|_| BridgeError::NoAnswer("the main thread"))?
+    }
+
     /// Load a DEX and return a `Global` reference to the class loader.
     /// The global ref lives for the process lifetime when stored in a `OnceLock`.
     pub fn load_dex(&self, dex_data: &'static [u8]) -> BridgeResult<Global<JObject<'static>>> {
@@ -86,5 +112,7 @@ impl AndroidContext {
         })
     }
 }
+
+const MAIN_THREAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 static CONTEXT: OnceLock<AndroidContext> = OnceLock::new();
