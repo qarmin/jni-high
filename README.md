@@ -93,7 +93,7 @@ jni-high = "0.2.0"
 
 ## Requirements
 
-Android 8 (API 26) or newer for the activity result bridge, Rust 1.97 or newer. A `NativeActivity` app (`native-activity` feature) or a `GameActivity` one (`game-activity`). Declare the permissions you use in the manifest (`POST_NOTIFICATIONS`, `VIBRATE`, ...).
+Android 8 (API 26) or newer for the activity result bridge, Rust 1.94 or newer. A `NativeActivity` app (`native-activity` feature) or a `GameActivity` one (`game-activity`). Declare the permissions you use in the manifest (`POST_NOTIFICATIONS`, `VIBRATE`, ...).
 
 ## Compilation
 
