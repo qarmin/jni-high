@@ -6,10 +6,13 @@ rust-version.workspace = true
 authors = ["Rafał Mikrut <mikrutrafal@protonmail.com>"]
 description = "Build-time helpers for jni-high (DEX compilation)"
 license = "MIT OR Apache-2.0"
-homepage = "https://github.com/qarmin/jni-high"
 repository = "https://github.com/qarmin/jni-high"
+readme = "../../README.md"
+keywords = ["android", "dex", "d8", "build-script"]
+categories = ["os::android-apis", "development-tools::build-utils"]
 
 [lints]
 workspace = true
 
 [dependencies]
+thiserror = "2.0.21"

@@ -1,8 +1,12 @@
-use jni::objects::{JObject, JValue};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Broad categorization of the active network interface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,7 +21,7 @@ pub enum NetworkType {
     Ethernet,
     /// Connected via VPN (often active even when physical radios are off).
     Vpn,
-    /// Connected via some other transport (Bluetooth, USB, LoWPAN, …).
+    /// Connected via some other transport (Bluetooth, USB, `LoWPAN`, …).
     Other,
 }
 

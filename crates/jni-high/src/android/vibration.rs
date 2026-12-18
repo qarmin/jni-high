@@ -1,14 +1,19 @@
-use jni::objects::{JObject, JValue};
-use jni::signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+    signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Vibrate for `duration_ms` milliseconds.
 ///
 /// Uses `VibrationEffect.createOneShot` on API >= 26, falls back to `Vibrator.vibrate(long)` on older.
-/// Requires `android.permission.VIBRATE` in the manifest.
+/// Requires `android.permission.VIBRATE` in the manifest. Some systems (Motorola) have a master "Vibration" switch,
+/// `Settings.System.vibrate_on`; while it is off they drop the vibration though the call succeeds (see `debug_info`).
 pub fn vibrate(duration_ms: u64) -> BridgeResult<()> {
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
     ctx.attach(|env, activity| {
@@ -59,7 +64,7 @@ fn vibrate_predefined(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, effect_id:
         .call_static_method(
             jni_str!("android/os/VibrationEffect"),
             jni_str!("createPredefined"),
-            &sig_create.method_signature(),
+            sig_create.method_signature(),
             &[JValue::Int(effect_id)],
         )?
         .l()?;
@@ -72,10 +77,42 @@ fn vibrate_predefined(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, effect_id:
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig_vibrate.method_signature(),
+        sig_vibrate.method_signature(),
         &[JValue::Object(&effect)],
     )?;
     Ok(())
+}
+
+/// System touch feedback (the virtual key tick) on the activity's decor view. Needs no permission and no vibrator
+/// access, so it works where `vibrate` is suppressed; it follows the user's "touch feedback" setting.
+pub fn haptic_tick() -> BridgeResult<()> {
+    const HAPTIC_VIRTUAL_KEY: i32 = 1;
+    let ctx = AndroidContext::current()?;
+    ctx.attach(|env, activity| {
+        let window: JObject = env
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!(() -> android.view.Window),
+                &[],
+            )?
+            .l()?;
+        let decor: JObject = env
+            .call_method(
+                &window,
+                jni_str!("getDecorView"),
+                jni_sig!(() -> android.view.View),
+                &[],
+            )?
+            .l()?;
+        env.call_method(
+            &decor,
+            jni_str!("performHapticFeedback"),
+            jni_sig!((feedback: int) -> boolean),
+            &[JValue::Int(HAPTIC_VIRTUAL_KEY)],
+        )?;
+        Ok(())
+    })
 }
 
 /// Returns a diagnostic string useful when `vibrate()` succeeds but no vibration is felt.
@@ -87,15 +124,14 @@ pub fn debug_info() -> BridgeResult<String> {
     let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
     ctx.attach(|env, activity| {
         let sdk = sdk_version(env)?;
-        let vibrator = match get_vibrator(env, activity) {
-            Ok(v) => v,
-            Err(_) => return Ok(format!("SDK={sdk} vibrator-svc=unavailable")),
+        let Ok(vibrator) = get_vibrator(env, activity) else {
+            return Ok(format!("SDK={sdk} vibrator-svc=unavailable"));
         };
         let has_vib = has_vibrator(env, &vibrator).unwrap_or(false);
 
         let amp_ctrl = if sdk >= 26 {
             env.call_method(&vibrator, jni_str!("hasAmplitudeControl"), jni_sig!(() -> boolean), &[])
-                .and_then(|v| v.z())
+                .and_then(jni::JValueOwned::z)
                 .unwrap_or(false)
         } else {
             false
@@ -107,7 +143,7 @@ pub fn debug_info() -> BridgeResult<String> {
             .call_method(
                 activity,
                 jni_str!("checkSelfPermission"),
-                &check_sig.method_signature(),
+                check_sig.method_signature(),
                 &[JValue::Object(&perm_name)],
             )?
             .i()?
@@ -136,8 +172,9 @@ pub fn debug_info() -> BridgeResult<String> {
             }
         };
 
+        let vibrate_on = vibrate_on_setting(env, activity)?;
         Ok(format!(
-            "SDK={sdk} hasVibrator={has_vib} ampCtrl={amp_ctrl} VIBRATE={} ringer={ringer}",
+            "SDK={sdk} hasVibrator={has_vib} ampCtrl={amp_ctrl} VIBRATE={} ringer={ringer} vibrate_on={vibrate_on}",
             if perm_ok { "ok" } else { "DENIED!" }
         ))
     })
@@ -176,7 +213,7 @@ fn vibrate_with_effect(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_
         .call_static_method(
             jni_str!("android/os/VibrationEffect"),
             jni_str!("createOneShot"),
-            &sig_create.method_signature(),
+            sig_create.method_signature(),
             &[JValue::Long(duration_ms as i64), JValue::Int(AMPLITUDE_MAX)],
         )?
         .l()?;
@@ -189,10 +226,40 @@ fn vibrate_with_effect(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig_vibrate.method_signature(),
+        sig_vibrate.method_signature(),
         &[JValue::Object(&effect)],
     )?;
     Ok(())
+}
+
+/// `Settings.System.vibrate_on`, the master "Vibration" switch of some systems (Motorola): with 0 the system drops the
+/// vibrations of apps (`ignored_for_settings` in `dumpsys vibrator_manager`) however they are asked for.
+fn vibrate_on_setting(env: &mut jni::Env<'_>, activity: &JObject<'_>) -> BridgeResult<bool> {
+    const DEFAULT_ON: i32 = 1;
+    let resolver: JObject = env
+        .call_method(
+            activity,
+            jni_str!("getContentResolver"),
+            jni_sig!(() -> android.content.ContentResolver),
+            &[],
+        )?
+        .l()?;
+    let name = env.new_string("vibrate_on")?;
+    let get_int = RuntimeMethodSignature::from_str("(Landroid/content/ContentResolver;Ljava/lang/String;I)I")
+        .expect("valid JNI signature");
+    Ok(env
+        .call_static_method(
+            jni_str!("android/provider/Settings$System"),
+            jni_str!("getInt"),
+            get_int.method_signature(),
+            &[
+                JValue::Object(&resolver),
+                JValue::Object(&name),
+                JValue::Int(DEFAULT_ON),
+            ],
+        )?
+        .i()?
+        != 0)
 }
 
 fn vibrate_legacy(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_ms: u64) -> BridgeResult<()> {
@@ -200,7 +267,7 @@ fn vibrate_legacy(env: &mut jni::Env<'_>, vibrator: &JObject<'_>, duration_ms: u
     env.call_method(
         vibrator,
         jni_str!("vibrate"),
-        &sig.method_signature(),
+        sig.method_signature(),
         &[JValue::Long(duration_ms as i64)],
     )?;
     Ok(())

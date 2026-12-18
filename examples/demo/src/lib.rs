@@ -11,7 +11,9 @@ fn android_main(android_app: slint::android::AndroidApp) {
             .with_tag("jni-high-demo"),
     );
     log::info!("android_main: starting");
-    jni_high::AndroidContext::init(android_app.clone());
+    if let Err(error) = jni_high::AndroidContext::init(android_app.clone()) {
+        log::error!("AndroidContext::init: {error}");
+    }
     slint::android::init(android_app).expect("Slint android init failed");
     asan_smoketest_if_requested();
     run_app();

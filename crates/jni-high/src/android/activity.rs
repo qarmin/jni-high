@@ -1,11 +1,16 @@
-use jni::objects::{JObject, JString, JValue};
-use jni::signature::{FieldSignature, RuntimeFieldSignature};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JString, JValue},
+    signature::{FieldSignature, RuntimeFieldSignature},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// App-private filesystem paths. Filled in before `AndroidContext::init` is called.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppDirs {
     /// Equivalent of `Context.getFilesDir().getAbsolutePath()`.
     pub files_dir: String,
@@ -23,16 +28,40 @@ pub fn app_dirs(app: &android_activity::AndroidApp) -> BridgeResult<AppDirs> {
         return Err(BridgeError::VmNotAvailable);
     }
     // Safety: vm_as_ptr() from android-activity is a valid JavaVM pointer when non-null.
-    let vm = unsafe { jni::JavaVM::from_raw(vm_ptr as *mut _) };
+    let vm = unsafe { jni::JavaVM::from_raw(vm_ptr.cast()) };
     let activity_ptr = app.activity_as_ptr();
     vm.attach_current_thread(|env| -> jni::errors::Result<AppDirs> {
         // Safety: activity_as_ptr() is the raw jobject for the current Activity.
-        let activity = unsafe { JObject::from_raw(&*env, activity_ptr as *mut _) };
+        let activity = unsafe { JObject::from_raw(&*env, activity_ptr.cast()) };
         let files_dir = dir_absolute_path(env, &activity, jni_str!("getFilesDir"))?;
         let cache_dir = dir_absolute_path(env, &activity, jni_str!("getCacheDir"))?;
         Ok(AppDirs { files_dir, cache_dir })
     })
     .map_err(BridgeError::from)
+}
+
+/// `Context.getFilesDir()` of the initialized activity, as a path.
+///
+/// # Errors
+///
+/// `ContextNotInitialized` before `AndroidContext::init`, or a JNI error.
+pub fn files_dir() -> BridgeResult<std::path::PathBuf> {
+    private_dir(jni_str!("getFilesDir"))
+}
+
+/// `Context.getCacheDir()` of the initialized activity, as a path.
+///
+/// # Errors
+///
+/// As `files_dir`.
+pub fn cache_dir() -> BridgeResult<std::path::PathBuf> {
+    private_dir(jni_str!("getCacheDir"))
+}
+
+fn private_dir(method: &jni::strings::JNIStr) -> BridgeResult<std::path::PathBuf> {
+    let path = AndroidContext::current()?
+        .attach(|env, activity| dir_absolute_path(env, activity, method).map_err(BridgeError::from))?;
+    Ok(path.into())
 }
 
 fn dir_absolute_path(

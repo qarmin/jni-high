@@ -1,9 +1,13 @@
-use jni::objects::{JObject, JValue};
-use jni::signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature};
-use jni::{jni_sig, jni_str};
+use jni::{
+    jni_sig, jni_str,
+    objects::{JObject, JValue},
+    signature::{FieldSignature, RuntimeFieldSignature, RuntimeMethodSignature},
+};
 
-use crate::AndroidContext;
-use crate::error::{BridgeError, BridgeResult};
+use crate::{
+    AndroidContext,
+    error::{BridgeError, BridgeResult},
+};
 
 /// Returns `true` when the system has not blocked notifications for this app.
 ///
@@ -29,6 +33,20 @@ pub fn are_enabled() -> BridgeResult<bool> {
             .z()?;
         Ok(enabled)
     })
+}
+
+const API_NOTIFICATION_PERMISSION: i32 = 33;
+
+/// Shows the system dialog that asks for the notification permission (Android 13 and newer) and returns the channel
+/// the answer comes on. `None` when there is nothing to ask: older Android, or the permission is already granted.
+/// Without the permission `try_send` posts into the void; `POST_NOTIFICATIONS` must be in the manifest.
+pub fn ask_permission() -> BridgeResult<Option<std::sync::mpsc::Receiver<super::activity_result::PermissionOutcome>>> {
+    if super::device::sdk_int()? < API_NOTIFICATION_PERMISSION
+        || super::permissions::is_granted(super::permissions::POST_NOTIFICATIONS)?
+    {
+        return Ok(None);
+    }
+    super::activity_result::request_permissions_for_result(&[super::permissions::POST_NOTIFICATIONS]).map(Some)
 }
 
 /// Opens the system notification settings screen for this app.
@@ -123,13 +141,13 @@ fn build_and_post(
         env.call_method(
             &builder,
             jni_str!("setContentIntent"),
-            &sig.method_signature(),
+            sig.method_signature(),
             &[JValue::Object(&pending)],
         )?;
     }
     let build_sig = RuntimeMethodSignature::from_str("()Landroid/app/Notification;").expect("valid JNI signature");
     let notification: JObject = env
-        .call_method(&builder, jni_str!("build"), &build_sig.method_signature(), &[])?
+        .call_method(&builder, jni_str!("build"), build_sig.method_signature(), &[])?
         .l()?;
     env.call_method(
         &nm,
@@ -193,7 +211,7 @@ fn create_builder<'env>(
         .expect("valid JNI signature");
     let builder = env.new_object(
         jni_str!("android/app/Notification$Builder"),
-        &ctor_sig.method_signature(),
+        ctor_sig.method_signature(),
         &[JValue::Object(activity), JValue::Object(&j_channel_id)],
     )?;
     let set_cs = RuntimeMethodSignature::from_str("(Ljava/lang/CharSequence;)Landroid/app/Notification$Builder;")
@@ -202,14 +220,14 @@ fn create_builder<'env>(
     env.call_method(
         &builder,
         jni_str!("setContentTitle"),
-        &set_cs.method_signature(),
+        set_cs.method_signature(),
         &[JValue::Object(&j_title)],
     )?;
     let j_body: JObject = env.new_string(body)?.into();
     env.call_method(
         &builder,
         jni_str!("setContentText"),
-        &set_cs.method_signature(),
+        set_cs.method_signature(),
         &[JValue::Object(&j_body)],
     )?;
     let set_icon =
@@ -217,7 +235,7 @@ fn create_builder<'env>(
     env.call_method(
         &builder,
         jni_str!("setSmallIcon"),
-        &set_icon.method_signature(),
+        set_icon.method_signature(),
         &[JValue::Int(icon_id)],
     )?;
     let set_bool =
@@ -225,7 +243,7 @@ fn create_builder<'env>(
     env.call_method(
         &builder,
         jni_str!("setAutoCancel"),
-        &set_bool.method_signature(),
+        set_bool.method_signature(),
         &[JValue::Bool(true)],
     )?;
     Ok(builder)
@@ -283,7 +301,7 @@ fn launcher_icon_id(env: &mut jni::Env<'_>, activity: &JObject<'_>) -> BridgeRes
         .call_method(
             &pm,
             jni_str!("getApplicationInfo"),
-            &get_info_sig.method_signature(),
+            get_info_sig.method_signature(),
             &[JValue::Object(&pkg), JValue::Int(0)],
         )?
         .l()?;
@@ -350,7 +368,7 @@ fn launch_pending_intent<'env>(
         .call_static_method(
             jni_str!("android/app/PendingIntent"),
             jni_str!("getActivity"),
-            &sig.method_signature(),
+            sig.method_signature(),
             &[
                 JValue::Object(activity),
                 JValue::Int(0),

@@ -1,0 +1,19 @@
+# jni-high
+
+High-level Rust <-> Android/Java bridge on top of jni-rs (MIT OR Apache-2.0). Workspace: `jni-high` (runtime, built-in helpers), `jni-high-macros` (`android_bridge!`), `jni-high-build` (`compile_dex`: javac + d8 from the Android SDK). Toolkit-agnostic: no dependency on any GUI framework. `README.md` has the usage and the module list.
+
+## Where things are
+
+- `docs/DECISIONS.md` design decisions with one-line reasons, deliberate limits; start here.
+- `docs/ARCHITECTURE.md` crates, data flow, the activity result bridge (runtime-loaded dex with a view-less fragment).
+- `docs/TODO.md` open work and the "Verify" list of code that was never run on a device.
+- `docs/EXTERNAL_DEPS.md` bugs and pitfalls in cargo-apk, android-activity, jni and the Android SDK, with workarounds.
+- `docs/BEST_PRACTICES.md` how to use the library: init, errors, the macro, dex classes, permissions.
+
+## Rules
+
+- `just lint` before a commit (formats), `just fix-noformat` in the edit loop, `just test` for host tests. `just probe` runs `examples/probe` on an emulator or device and is the only check of real Android behaviour; `just dex` rebuilds the committed `crates/jni-high/dex/result_fragment.dex` from `java/` (needs JDK and the SDK).
+- Java, not Kotlin, for bridge classes: no extra runtime and a single `javac` + `d8` step.
+- Errors are `BridgeError`, never panics; `unwrap` only in tests. Android-only code must pass `cargo clippy --target aarch64-linux-android` (needs the NDK in `PATH` for cc build scripts).
+- Packaging (manifest, signing) stays with cargo-apk; nothing here may require a manifest component.
+- Files up to 500 lines. Only the plain hyphen, no hard-wrapped prose. CHANGELOG entries are written by the maintainer before a release, never while working.

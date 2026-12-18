@@ -1,29 +1,44 @@
 use std::sync::OnceLock;
 
-use jni::JavaVM;
-use jni::objects::{Global, JClass, JObject};
+use jni::{
+    JavaVM,
+    objects::{Global, JClass, JObject},
+};
 
 use crate::error::{BridgeError, BridgeResult};
 
 pub struct AndroidContext {
     /// `AndroidApp` is `Send + Sync`; `activity_as_ptr()` is called fresh on every attach.
     app: android_activity::AndroidApp,
-    /// The JVM - stable for the process lifetime once init() is called.
+    /// The JVM - stable for the process lifetime once `init()` is called.
     vm: JavaVM,
 }
 
 impl AndroidContext {
     /// Initialize the singleton. Must be called once at app startup.
     /// Subsequent calls are silently ignored.
-    pub fn init(app: android_activity::AndroidApp) {
+    ///
+    /// # Errors
+    ///
+    /// `VmNotAvailable` when the app has no Java VM pointer yet.
+    pub fn init(app: android_activity::AndroidApp) -> BridgeResult<()> {
         let vm_ptr = app.vm_as_ptr();
-        assert!(
-            !vm_ptr.is_null(),
-            "jni-high: AndroidApp has a null JVM pointer at init time"
-        );
-        // Safety: ptr comes from android-activity which guarantees it is a valid JavaVM.
-        let vm = unsafe { JavaVM::from_raw(vm_ptr as *mut _) };
-        let _ = CONTEXT.set(AndroidContext { app, vm });
+        if vm_ptr.is_null() {
+            return Err(BridgeError::VmNotAvailable);
+        }
+        // SAFETY: the pointer comes from android-activity, which guarantees a valid JavaVM; it is non-null as checked.
+        let vm = unsafe { JavaVM::from_raw(vm_ptr.cast()) };
+        let _ = CONTEXT.set(Self { app, vm });
+        Ok(())
+    }
+
+    /// The context made by `init`.
+    ///
+    /// # Errors
+    ///
+    /// `ContextNotInitialized` before `init`.
+    pub fn current() -> BridgeResult<&'static Self> {
+        Self::get().ok_or(BridgeError::ContextNotInitialized)
     }
 
     /// Get the singleton, or `None` if `init` was never called.
@@ -45,14 +60,40 @@ impl AndroidContext {
         let activity_ptr = self.app.activity_as_ptr();
         self.vm.attach_current_thread(|env| {
             // Safety: activity_as_ptr() is the raw JNI jobject for the current Activity.
-            let activity = unsafe { JObject::from_raw(&*env, activity_ptr as *mut _) };
+            let activity = unsafe { JObject::from_raw(&*env, activity_ptr.cast()) };
             f(env, &activity)
         })
     }
 
+    /// Like `attach`, but the closure runs on the Java main (UI) thread and the call waits for its result: views
+    /// and windows may be touched only there. The Rust thread of a `NativeActivity` is not the main thread, so
+    /// never call this from a closure that already runs on the main thread (it would wait for itself).
+    ///
+    /// # Errors
+    ///
+    /// `VmNotAvailable` when the app is paused, `NoAnswer` when the main thread did not run the closure within
+    /// `MAIN_THREAD_TIMEOUT`.
+    pub fn attach_on_main_thread<F, T>(&self, f: F) -> BridgeResult<T>
+    where
+        F: FnOnce(&mut jni::Env<'_>, &JObject<'_>) -> BridgeResult<T> + Send + 'static,
+        T: Send + 'static,
+    {
+        if self.app.vm_as_ptr().is_null() {
+            return Err(BridgeError::VmNotAvailable);
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        self.app.run_on_java_main_thread(Box::new(move || {
+            let result = Self::current().and_then(|context| context.attach(f));
+            let _ = sender.send(result);
+        }));
+        receiver
+            .recv_timeout(MAIN_THREAD_TIMEOUT)
+            .map_err(|_| BridgeError::NoAnswer("the main thread"))?
+    }
+
     /// Load a DEX and return a `Global` reference to the class loader.
     /// The global ref lives for the process lifetime when stored in a `OnceLock`.
-    pub fn load_dex(&self, dex_data: &[u8]) -> BridgeResult<Global<JObject<'static>>> {
+    pub fn load_dex(&self, dex_data: &'static [u8]) -> BridgeResult<Global<JObject<'static>>> {
         self.attach(|env, activity| {
             let loader = crate::dex::load_dex(env, activity, dex_data)?;
             Ok(env.new_global_ref(loader)?)
@@ -71,5 +112,7 @@ impl AndroidContext {
         })
     }
 }
+
+const MAIN_THREAD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 static CONTEXT: OnceLock<AndroidContext> = OnceLock::new();

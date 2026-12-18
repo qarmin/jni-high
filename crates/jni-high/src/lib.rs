@@ -1,4 +1,9 @@
+// The bridge macro names this crate by path, also where the crate uses it on itself.
+#[cfg(target_os = "android")]
+extern crate self as jni_high;
+
 pub mod error;
+pub mod storage;
 
 #[cfg(target_os = "android")]
 pub mod android;
@@ -16,12 +21,14 @@ pub use jni_high_macros::android_bridge;
 /// Not part of the public API - types and paths may change without notice.
 #[doc(hidden)]
 pub mod __private {
-    pub use jni::errors::Error as JniSysError;
-    pub use jni::objects::{Global, JClass, JObject, JString, JValue, JValueOwned};
-    pub use jni::signature::{JavaType, MethodSignature, Primitive, ReturnType};
-    pub use jni::strings::JNIStr;
-    pub use jni::sys::{jboolean, jbyte, jchar, jdouble, jfloat, jint, jlong, jshort};
-    pub use jni::{Env, EnvUnowned, NativeMethod, Outcome};
+    pub use jni::{
+        Env, EnvUnowned, NativeMethod, Outcome,
+        errors::Error as JniSysError,
+        objects::{Global, JClass, JObject, JString, JValue, JValueOwned},
+        signature::{JavaType, MethodSignature, Primitive, ReturnType},
+        strings::JNIStr,
+        sys::{jboolean, jbyte, jchar, jdouble, jfloat, jint, jlong, jshort},
+    };
 
     #[cfg(target_os = "android")]
     pub use super::dex::{find_class_in_loader, load_dex};
