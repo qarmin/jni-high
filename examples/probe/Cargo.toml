@@ -15,11 +15,11 @@ crate-type = ["cdylib", "rlib"]
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "0.6.1", features = ["native-activity"] }
 android_logger = "0.15.1"
-jni-high = { path = "../../crates/jni-high", version = "0.1.0", features = ["native-activity"] }
+jni-high = { path = "../../crates/jni-high", version = "0.2.0", features = ["native-activity"] }
 log = "0.4.35"
 
 [build-dependencies]
-jni-high-build = { path = "../../crates/jni-high-build", version = "0.1.0" }
+jni-high-build = { path = "../../crates/jni-high-build", version = "0.2.0" }
 
 [package.metadata.android]
 package = "io.github.jni_high.probe"

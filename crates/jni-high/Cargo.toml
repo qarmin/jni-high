@@ -7,13 +7,16 @@ authors = ["Rafał Mikrut <mikrutrafal@protonmail.com>"]
 description = "High-level Rust-to-Android/Java bridge"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/qarmin/jni-high"
+readme = "../../README.md"
+keywords = ["android", "jni", "java", "bridge", "native-activity"]
+categories = ["os::android-apis", "api-bindings"]
 
 [lints]
 workspace = true
 
 [dependencies]
 jni = { version = "0.22" }
-jni-high-macros = { version = "0.1.0", path = "../jni-high-macros" }
+jni-high-macros = { version = "0.2.0", path = "../jni-high-macros" }
 log = "0.4"
 thiserror = "2.0.21"
 

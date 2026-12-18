@@ -282,3 +282,36 @@ demo_symbolize file="":
         echo "Symbolizing /data/tombstones/$TOMB ..."
         {{adb}} shell cat "/data/tombstones/$TOMB" | "$ANDROID_NDK_HOME/ndk-stack" -sym "$SYM"
     fi
+
+## release
+# `just publish`: host tests, lint, a dry run of `jni-high-macros` and `jni-high-build` and a package listing of `jni-high` (its dry run needs the macros on crates.io), then asks; only a capital Y publishes `jni-high-macros`, `jni-high` and `jni-high-build`. Fails unless the branch is master with a clean tree. Needs `cargo login`.
+[group('release')]
+publish:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    branch=$(git branch --show-current)
+    if [ "$branch" != "master" ]; then
+        echo "publish only from the master branch, this is '$branch'" >&2
+        exit 1
+    fi
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "publish needs a clean working tree" >&2
+        exit 1
+    fi
+    version=$(cargo pkgid -p jni-high | sed 's/.*[#@]//')
+    just lint
+    just test
+    echo "== dry run: jni-high-macros $version"
+    cargo publish --dry-run -p jni-high-macros
+    echo "== dry run: jni-high-build $version"
+    cargo publish --dry-run -p jni-high-build
+    echo "== package listing: jni-high (the dex must be in it)"
+    cargo package -p jni-high --list --allow-dirty | grep -E "dex|^src/lib.rs"
+    read -r -p "Publish jni-high-macros, jni-high and jni-high-build $version to crates.io? Type Y to confirm: " answer
+    if [ "$answer" != "Y" ]; then
+        echo "Not published."
+        exit 1
+    fi
+    cargo publish -p jni-high-macros
+    cargo publish -p jni-high
+    cargo publish -p jni-high-build
