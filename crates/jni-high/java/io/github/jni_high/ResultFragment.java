@@ -6,6 +6,7 @@ import android.app.FragmentManager;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 
 /**
  * A fragment without a view that hands the results of started activities and permission dialogs to Rust, for an
@@ -13,6 +14,7 @@ import android.os.Looper;
  */
 public final class ResultFragment extends Fragment {
     private static final String TAG = "io.github.jni_high.ResultFragment";
+    private static final String LOG_TAG = "jni-high";
     private static final String SEPARATOR = "\n";
 
     // Registered by jni-high: `callback fn deliver_activity` and `callback fn deliver_permissions`.
@@ -25,7 +27,7 @@ public final class ResultFragment extends Fragment {
         ResultFragment fragment = (ResultFragment) manager.findFragmentByTag(TAG);
         if (fragment == null) {
             fragment = new ResultFragment();
-            manager.beginTransaction().add(fragment, TAG).commitNow();
+            manager.beginTransaction().add(fragment, TAG).commitNowAllowingStateLoss();
         }
         return fragment;
     }
@@ -33,7 +35,12 @@ public final class ResultFragment extends Fragment {
     public static void launchAction(final Activity activity, final String action, final int requestCode) {
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             public void run() {
-                attached(activity).startActivityForResult(new Intent(action), requestCode);
+                try {
+                    attached(activity).startActivityForResult(new Intent(action), requestCode);
+                } catch (RuntimeException error) {
+                    Log.e(LOG_TAG, "launch failed", error);
+                    deliverActivity(requestCode, false, null);
+                }
             }
         });
     }
@@ -41,7 +48,12 @@ public final class ResultFragment extends Fragment {
     public static void askPermissions(final Activity activity, final String names, final int requestCode) {
         new Handler(Looper.getMainLooper()).post(new Runnable() {
             public void run() {
-                attached(activity).requestPermissions(names.split(SEPARATOR), requestCode);
+                try {
+                    attached(activity).requestPermissions(names.split(SEPARATOR), requestCode);
+                } catch (RuntimeException error) {
+                    Log.e(LOG_TAG, "permission request failed", error);
+                    deliverPermissions(requestCode, "");
+                }
             }
         });
     }

@@ -13,4 +13,5 @@
 - `dex` fallback to `DexClassLoader` on Android below 8: never run.
 - `permissions::request_all_files_access`: opens the settings screen; the grant was never done on a device.
 - `system_bars::set_light` on a device: the call returns, the visual effect was not looked at.
+- The permission dialog and the directory chooser on a locked or sleeping device (API 35, moto g15 power): the request no longer crashes the process (`commitNowAllowingStateLoss`, Java errors answered as a failure), the answer after unlocking was not yet observed.
 - `notifications` posting, `vibration::vibrate` and `click`, the `game-activity` feature, any physical device: not run; only an API 35 x86_64 emulator was used (`just probe`).
