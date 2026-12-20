@@ -25,6 +25,7 @@ android_bridge! {
 
 const START_DELAY: Duration = Duration::from_secs(4);
 const STEP_FILE: &str = "step";
+const SUITE_STEP: &str = "suite";
 const POLL: Duration = Duration::from_secs(2);
 const POLL_LIMIT: u32 = 40;
 const BUZZ_MS: u64 = 600;
@@ -45,6 +46,11 @@ pub fn run() {
         .map(|text| text.trim().to_owned())
         .unwrap_or_default();
     log::info!("probe: step '{step}'");
+    if step.starts_with(SUITE_STEP) {
+        crate::suite::run(&crate::suite::Expect::parse(&step));
+        log::info!("probe: done");
+        return;
+    }
     match step.as_str() {
         "multi" => multi(),
         "allfiles" => all_files(),
@@ -78,9 +84,15 @@ fn multi() {
     };
     let target = cache.join(PICKED_DIRECTORY);
     log::info!("multi: choose TWO files");
-    report("pick_two", documents::pick_files(documents::ANY_MIME_TYPE, true, &target));
+    report(
+        "pick_two",
+        documents::pick_files(documents::ANY_MIME_TYPE, true, &target),
+    );
     log::info!("multi: choose the SAME files again (names must get a number)");
-    report("pick_again", documents::pick_files(documents::ANY_MIME_TYPE, true, &target));
+    report(
+        "pick_again",
+        documents::pick_files(documents::ANY_MIME_TYPE, true, &target),
+    );
 }
 
 fn all_files() {

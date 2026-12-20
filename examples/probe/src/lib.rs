@@ -5,6 +5,9 @@
 mod probe;
 
 #[cfg(target_os = "android")]
+mod suite;
+
+#[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(

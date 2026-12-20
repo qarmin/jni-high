@@ -71,6 +71,11 @@ test *args:
 probe *args:
     scripts/android_probe.sh {{ args }}
 
+# the automatic suite of examples/probe on a device or the emulator, phases without and with the notification permission; `--interactive` adds the cases that need taps, `--emulator` boots the AVD first
+[group('test')]
+device-test *args:
+    "{{ timed }}" device-test scripts/android_device_test.sh {{ args }}
+
 ## run
 
 # the demo app on the desktop (includes Slint compilation)

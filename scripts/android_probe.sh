@@ -2,6 +2,7 @@
 # Builds examples/probe, installs it on the connected device or a headless emulator (AVD from AVD_NAME, default "zelazo") and starts it; the log is followed by `adb logcat -s probe`. Needs ANDROID_HOME, the NDK, cargo-apk and for the emulator /dev/kvm.
 #   scripts/android_probe.sh            build, install, start
 #   scripts/android_probe.sh --emulator boot the emulator first when none is running
+#   scripts/android_probe.sh --no-start only build and install (used by scripts/android_device_test.sh)
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,6 +33,9 @@ fi
 (cd examples/probe && cargo apk build --lib --target "${target}" --profile dev)
 apk=examples/probe/target/debug/apk/jni-high-probe.apk
 adb install -r "${apk}" || { adb uninstall "${package}" >/dev/null; adb install "${apk}"; }
+if [[ " $* " == *" --no-start "* ]]; then
+    exit 0
+fi
 adb logcat -c
 adb shell am start -n "${package}/android.app.NativeActivity"
 echo "started; follow with: adb logcat -s probe"
