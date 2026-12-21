@@ -10,5 +10,5 @@
 ## Verify
 
 - `dex` fallback to `DexClassLoader` on Android below 8: never run.
-- `just device-test --interactive` (permission dialog, file and directory choosers): the cases are written, not yet run by a person.
+- `just device-test --interactive` taps the permission dialog and the choosers with `scripts/android_auto_tap.py` (uiautomator, English labels and resource ids of AOSP): only the AOSP emulator was tried, other vendors' dialogs may need more rules; `--manual` leaves the taps to a person.
 - The `game-activity` feature and Android below API 35: not run. The checks so far are an API 35 emulator and a moto g15 power (API 35) through `just probe` and `scripts/android_probe_step.sh <step>`.

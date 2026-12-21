@@ -8,3 +8,4 @@
 - Read a directory returned by `pick_directory` only after `permissions::has_all_files_access()`; otherwise use the `content://` address through a `ContentResolver`.
 - Test pure logic (`storage`, answer parsing) on the host, and check anything that touches Android with `just device-test` (add a case to `examples/probe/src/suite.rs`; a case that moves much data should use a size past the 256 MB Java heap, as `share_large_file` does) or `just probe`.
 - A call that copies or waits (`share::file`, the pickers) runs on a worker thread, not the UI one.
+- Never call a helper that waits for the Java main thread (`system_bars::set_light`, `attach_on_main_thread`) from the thread of an event loop: the main thread answers only once the activity has a window, so at startup the call waits the whole 5 s timeout. Use `system_bars::set_light_async` or `post_on_main_thread`; the suite checks both (`startup_*` cases and the cold start time).

@@ -25,6 +25,9 @@ const LARGE_SHARE_LIMIT: Duration = Duration::from_secs(180);
 const DIALOG_WAIT: Duration = Duration::from_secs(90);
 const CHOOSER_PAUSE: Duration = Duration::from_secs(3);
 const PICK_COPY_DIRECTORY: &str = "suite_picked";
+const STARTUP_ASYNC_LIMIT: Duration = Duration::from_millis(200);
+const STARTUP_BLOCKING_LIMIT: Duration = Duration::from_secs(4);
+const ALL_FILES_POLL: Duration = Duration::from_millis(500);
 const LARGE_FILE: &str = "jni_high_large.bin";
 
 /// What the script expects of this run.
@@ -32,6 +35,8 @@ pub struct Expect {
     pub notifications_granted: bool,
     pub large_mb: usize,
     pub interactive: bool,
+    /// A person is at the device: the dialogs that no program can answer (the all files access screen) are included.
+    pub manual: bool,
 }
 
 impl Expect {
@@ -46,6 +51,7 @@ impl Expect {
             notifications_granted: value("notifications") == Some("granted"),
             large_mb: value("large_mb").and_then(|text| text.parse().ok()).unwrap_or(0),
             interactive: value("interactive") == Some("yes"),
+            manual: value("manual") == Some("yes"),
         }
     }
 }
@@ -78,13 +84,14 @@ impl Tally {
 pub fn run(expect: &Expect) {
     let mut tally = Tally::default();
     basics(&mut tally);
+    startup(&mut tally);
     permission_state(&mut tally, expect);
     ui_calls(&mut tally);
     if expect.large_mb > 0 {
         large_share(&mut tally, expect.large_mb);
     }
     if expect.interactive {
-        interactive(&mut tally);
+        interactive(&mut tally, expect.manual);
     }
     log::info!("SUITE_DONE pass={} fail={}", tally.pass, tally.fail);
 }
@@ -110,6 +117,24 @@ fn basics(tally: &mut Tally) {
         ),
         Err(error) => tally.check("clipboard_round_trip", false, &error.to_string()),
     }
+}
+
+/// The calls of `android_main` before the window exists: the asynchronous one must not wait, the one that waits must still be answered before its timeout.
+fn startup(tally: &mut Tally) {
+    let Some(result) = crate::startup::result() else {
+        tally.check("startup_measured", false, "the measurement did not finish");
+        return;
+    };
+    tally.check(
+        "startup_async_call_returns_at_once",
+        result.async_ok && result.async_call < STARTUP_ASYNC_LIMIT,
+        &format!("{:?}, ok={}", result.async_call, result.async_ok),
+    );
+    tally.check(
+        "startup_blocking_call_is_answered",
+        result.blocking_ok && result.blocking_call < STARTUP_BLOCKING_LIMIT,
+        &format!("{:?}, ok={}", result.blocking_call, result.blocking_ok),
+    );
 }
 
 /// What `adb shell pm grant` or `pm revoke` did must show in what the bridge reports.
@@ -190,12 +215,16 @@ fn write_zeroes(path: &Path, megabytes: usize) -> BridgeResult<()> {
 }
 
 /// Cases that wait for a person; each one says what to do first.
-fn interactive(tally: &mut Tally) {
+fn interactive(tally: &mut Tally, manual: bool) {
     log::info!("NEEDS in the permission dialog that opens, tap Allow");
     match permissions_answer() {
         Some(true) => tally.check("permission_dialog_allow", true, "granted"),
         Some(false) => tally.check("permission_dialog_allow", false, "denied"),
         None => tally.check("permission_dialog_allow", false, "no answer in time"),
+    }
+    if manual {
+        log::info!("NEEDS on the settings screen that opens, switch on All files access for the probe and go back");
+        all_files_answer(tally);
     }
     log::info!("NEEDS in the file chooser, pick any one file");
     let target = activity::cache_dir().map(|dir| dir.join(PICK_COPY_DIRECTORY));
@@ -219,6 +248,22 @@ fn interactive(tally: &mut Tally) {
         matches!(directory, Ok(Some(_))),
         &format!("{directory:?}"),
     );
+}
+
+fn all_files_answer(tally: &mut Tally) {
+    if let Err(error) = permissions::request_all_files_access() {
+        tally.check("all_files_access_dialog", false, &error.to_string());
+        return;
+    }
+    let started = Instant::now();
+    while started.elapsed() < DIALOG_WAIT {
+        if matches!(permissions::has_all_files_access(), Ok(true)) {
+            tally.check("all_files_access_dialog", true, "granted");
+            return;
+        }
+        std::thread::sleep(ALL_FILES_POLL);
+    }
+    tally.check("all_files_access_dialog", false, "not granted in time");
 }
 
 fn permissions_answer() -> Option<bool> {

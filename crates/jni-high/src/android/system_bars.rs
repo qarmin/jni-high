@@ -20,23 +20,33 @@ const TRANSPARENT: i32 = 0;
 /// themselves become transparent, so the app's own background is what shows under the icons.
 pub fn set_light(light: bool) -> BridgeResult<()> {
     let sdk = super::device::sdk_int()?;
-    let ctx = AndroidContext::current()?;
-    ctx.attach_on_main_thread(move |env, activity| {
-        let window: JObject = env
-            .call_method(
-                activity,
-                jni_str!("getWindow"),
-                jni_sig!(() -> android.view.Window),
-                &[],
-            )?
-            .l()?;
-        make_transparent(env, &window, sdk)?;
-        if sdk >= API_INSETS_CONTROLLER {
-            set_appearance(env, &window, light)
-        } else {
-            set_visibility_flags(env, &window, sdk, light)
-        }
-    })
+    AndroidContext::current()?.attach_on_main_thread(move |env, activity| apply(env, activity, sdk, light))
+}
+
+/// As `set_light`, but returns at once and logs a failure: the one to call from the event loop, which must not wait for the
+/// main thread (it answers only after the window is shown, so at startup the wait lasts the whole timeout).
+pub fn set_light_async(light: bool) -> BridgeResult<()> {
+    let sdk = super::device::sdk_int()?;
+    AndroidContext::current()?
+        .post_on_main_thread("system bars", move |env, activity| apply(env, activity, sdk, light));
+    Ok(())
+}
+
+fn apply(env: &mut Env, activity: &JObject, sdk: i32, light: bool) -> BridgeResult<()> {
+    let window: JObject = env
+        .call_method(
+            activity,
+            jni_str!("getWindow"),
+            jni_sig!(() -> android.view.Window),
+            &[],
+        )?
+        .l()?;
+    make_transparent(env, &window, sdk)?;
+    if sdk >= API_INSETS_CONTROLLER {
+        set_appearance(env, &window, light)
+    } else {
+        set_visibility_flags(env, &window, sdk, light)
+    }
 }
 
 fn make_transparent(env: &mut Env, window: &JObject, sdk: i32) -> BridgeResult<()> {

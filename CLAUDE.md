@@ -12,7 +12,7 @@ High-level Rust <-> Android/Java bridge on top of jni-rs (MIT OR Apache-2.0). Wo
 
 ## Rules
 
-- `just lint` before a commit (formats), `just fix-noformat` in the edit loop, `just test` for host tests. `just probe` runs `examples/probe` on an emulator or device and `just device-test` runs its automatic suite (`examples/probe/src/suite.rs`, one PASS/FAIL line per case, phases with the notification permission revoked and granted, `--interactive` adds the cases that need taps); together they are the only check of real Android behaviour, and every new helper gets a case in the suite; `just dex` rebuilds the committed `crates/jni-high/dex/result_fragment.dex` from `java/` (needs JDK and the SDK).
+- `just lint` before a commit (formats), `just fix-noformat` in the edit loop, `just test` for host tests. `just probe` runs `examples/probe` on an emulator or device and `just device-test` runs its automatic suite (`examples/probe/src/suite.rs`, one PASS/FAIL line per case, phases with the notification permission revoked and granted, `--interactive` adds the dialogs and choosers, tapped automatically by `scripts/android_auto_tap.py`, `--manual` for a person); together they are the only check of real Android behaviour, and every new helper gets a case in the suite; `just dex` rebuilds the committed `crates/jni-high/dex/result_fragment.dex` from `java/` (needs JDK and the SDK).
 - Java, not Kotlin, for bridge classes: no extra runtime and a single `javac` + `d8` step.
 - Errors are `BridgeError`, never panics; `unwrap` only in tests. Android-only code must pass `cargo clippy --target aarch64-linux-android` (needs the NDK in `PATH` for cc build scripts).
 - Packaging (manifest, signing) stays with cargo-apk; nothing here may require a manifest component.
