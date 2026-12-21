@@ -11,4 +11,5 @@ pub mod notifications;
 pub mod permissions;
 pub mod share;
 pub mod system_bars;
+pub mod text_input;
 pub mod vibration;

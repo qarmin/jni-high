@@ -96,7 +96,7 @@ check-demo:
 
 ## android
 
-# rebuild crates/jni-high/dex/result_fragment.dex from crates/jni-high/java (javac and the SDK's d8)
+# rebuild crates/jni-high/dex/jni_high.dex from crates/jni-high/java (javac and the SDK's d8)
 [group('android')]
 dex:
     scripts/android_dex.sh
