@@ -13,3 +13,7 @@ A helper fetches `AndroidContext::current()`, attaches the thread to the VM, cal
 ## Activity result bridge
 
 A `NativeActivity` app has no Java class of its own, so nothing receives `onActivityResult` or `onRequestPermissionsResult`. `android::activity_result` loads `dex/jni_high.dex` (built from `java/io/github/jni_high/ResultFragment.java`) with `InMemoryDexClassLoader` and attaches a view-less `android.app.Fragment` to the activity. The fragment starts the intent or permission dialog, receives the answer and calls a `static native` method; the Rust side matches the answer to the pending request by request code (`PENDING` map) and completes it. The fragment removes itself after the answer. Rust-side parsing of the answers (`parse_answers`) and `storage::tree_uri_path` are unit tested on the host.
+
+## Text input
+
+`android::text_input` loads the same dex (`jni_high.dex`) and uses `java/io/github/jni_high/TextInput.java`: a one pixel view with an `InputConnection` takes the focus while the app edits text. The keyboard's operations (`commitText`, `setComposingText`, `setComposingRegion`, `deleteSurroundingText`, `sendKeyEvent`, `performEditorAction`, `setSelection`) go to Rust as `Event`s on the Java main thread; the app answers with `update(State)`. The view keeps its own `Editable` so the keyboard can read the text around the caret, and `update` is applied only when the app has processed as many events as Java sent (`processed`), so a state that is behind never overwrites text just typed.
