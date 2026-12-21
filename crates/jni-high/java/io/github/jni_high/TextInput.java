@@ -136,8 +136,14 @@ public final class TextInput {
                 if (view == null) {
                     return;
                 }
-                manager(activity).hideSoftInputFromWindow(view.getWindowToken(), 0);
+                InputMethodManager manager = manager(activity);
+                manager.hideSoftInputFromWindow(view.getWindowToken(), 0);
+                // The window's own token as well: some keyboards ignore the token of a one pixel view.
+                manager.hideSoftInputFromWindow(activity.getWindow().getDecorView().getWindowToken(), 0);
                 view.clearFocus();
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    activity.getWindow().getInsetsController().hide(android.view.WindowInsets.Type.ime());
+                }
             }
         });
     }
