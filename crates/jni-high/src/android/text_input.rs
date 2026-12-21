@@ -16,6 +16,14 @@ use crate::{BridgeResult, android_bridge};
 const TYPE_TEXT: i32 = 0x1;
 /// `InputType.TYPE_TEXT_FLAG_MULTI_LINE`.
 const TYPE_MULTI_LINE: i32 = 0x2_0000;
+/// `InputType.TYPE_CLASS_NUMBER`, `TYPE_CLASS_PHONE` and the variations of the text class.
+const TYPE_NUMBER: i32 = 0x2;
+const TYPE_PHONE: i32 = 0x3;
+const NUMBER_DECIMAL_SIGNED: i32 = 0x2000 | 0x1000;
+const FLAG_CAP_SENTENCES: i32 = 0x4000;
+const VARIATION_URL: i32 = 0x10;
+const VARIATION_EMAIL: i32 = 0x20;
+const VARIATION_PASSWORD: i32 = 0x80;
 /// `EditorInfo.IME_ACTION_NONE` (Enter types a line break) and `IME_ACTION_DONE`.
 const ACTION_NONE: i32 = 0x1;
 const ACTION_DONE: i32 = 0x6;
@@ -65,6 +73,39 @@ pub enum Event {
     Region { start: u32, end: u32 },
 }
 
+/// What a field is for; the keyboard shows the matching layout.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Text,
+    Number,
+    /// Digits with a decimal separator and a sign.
+    Decimal,
+    Email,
+    Url,
+    Phone,
+    /// No suggestions and no learning; the keyboard may hide what is typed.
+    Password,
+}
+
+impl Kind {
+    const fn input_type(self, multiline: bool, capitalize: bool) -> i32 {
+        let mut text = if multiline { TYPE_TEXT | TYPE_MULTI_LINE } else { TYPE_TEXT };
+        if capitalize {
+            text |= FLAG_CAP_SENTENCES;
+        }
+        match self {
+            Self::Text => text,
+            Self::Number => TYPE_NUMBER,
+            Self::Decimal => TYPE_NUMBER | NUMBER_DECIMAL_SIGNED,
+            Self::Email => text | VARIATION_EMAIL,
+            Self::Url => text | VARIATION_URL,
+            Self::Phone => TYPE_PHONE,
+            Self::Password => TYPE_TEXT | VARIATION_PASSWORD,
+        }
+    }
+}
+
 /// The field the keyboard types into, as the app has it. Offsets are UTF-16 units.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct State {
@@ -73,6 +114,9 @@ pub struct State {
     pub selection: (u32, u32),
     pub composing: Option<(u32, u32)>,
     pub multiline: bool,
+    pub kind: Kind,
+    /// The keyboard starts sentences with a capital.
+    pub capitalize: bool,
 }
 
 static PROCESSED: AtomicU64 = AtomicU64::new(0);
@@ -100,11 +144,8 @@ pub fn event_processed() {
 pub fn show(state: &State) -> BridgeResult<()> {
     let (start, end) = offsets(state.selection);
     let (compose_start, compose_end) = state.composing.map_or((NO_RANGE, NO_RANGE), offsets);
-    let (kind, action) = if state.multiline {
-        (TYPE_TEXT | TYPE_MULTI_LINE, ACTION_NONE)
-    } else {
-        (TYPE_TEXT, ACTION_DONE)
-    };
+    let kind = state.kind.input_type(state.multiline, state.capitalize);
+    let action = if state.multiline { ACTION_NONE } else { ACTION_DONE };
     TextInputBridge::show(
         &state.text,
         start,
