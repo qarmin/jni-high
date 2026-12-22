@@ -90,7 +90,11 @@ pub enum Kind {
 
 impl Kind {
     const fn input_type(self, multiline: bool, capitalize: bool) -> i32 {
-        let mut text = if multiline { TYPE_TEXT | TYPE_MULTI_LINE } else { TYPE_TEXT };
+        let mut text = if multiline {
+            TYPE_TEXT | TYPE_MULTI_LINE
+        } else {
+            TYPE_TEXT
+        };
         if capitalize {
             text |= FLAG_CAP_SENTENCES;
         }
