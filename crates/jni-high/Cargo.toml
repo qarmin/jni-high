@@ -16,7 +16,7 @@ workspace = true
 
 [dependencies]
 jni = { version = "0.22" }
-jni-high-macros = { version = "0.2.0", path = "../jni-high-macros" }
+jni-high-macros = { version = "0.3.0", path = "../jni-high-macros" }
 log = "0.4"
 thiserror = "2.0.21"
 

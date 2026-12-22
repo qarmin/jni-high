@@ -2310,7 +2310,7 @@ dependencies = [
 
 [[package]]
 name = "jni-high"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "android-activity 0.6.1",
  "jni 0.22.4",
@@ -2333,7 +2333,7 @@ dependencies = [
 
 [[package]]
 name = "jni-high-macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "heck",
  "proc-macro2",

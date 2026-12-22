@@ -85,7 +85,7 @@ All three are published on crates.io as independent, versioned crates, so you de
 
 ```toml
 [dependencies]
-jni-high = "0.2.0"
+jni-high = "0.3.0"
 ```
 
 ## Used by

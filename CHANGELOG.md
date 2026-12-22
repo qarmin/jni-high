@@ -1,6 +1,6 @@
 # Changelog
 
-## Version 0.2.0 - 22.12.2026r
+## Version 0.3.0 - 22.12.2026r
 
 ### Core
 - BREAKING: `AndroidContext::init` returns `BridgeResult<()>` and fails with `VmNotAvailable` instead of panicking on a null JVM pointer

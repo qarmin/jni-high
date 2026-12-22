@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "jni-high"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "android-activity",
  "jni",
@@ -129,14 +129,14 @@ dependencies = [
 
 [[package]]
 name = "jni-high-build"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "jni-high-macros"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "heck",
  "proc-macro2",
