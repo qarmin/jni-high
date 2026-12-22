@@ -75,6 +75,9 @@ const COPY_CHUNK: usize = 64 * 1024;
 /// A file of the app's private directory cannot be handed to another app without a `FileProvider`, which is a
 /// manifest component a `NativeActivity` app does not have; so the file is copied into the user's Downloads
 /// (`MediaStore`, no permission needed) and that copy is shared and stays there. Android 10 and newer.
+///
+/// The copy takes as long as the file is large, so call it from a thread other than the UI one; the share sheet
+/// is started from the calling thread.
 pub fn file(path: &Path, mime: &str) -> BridgeResult<()> {
     if super::device::sdk_int()? < API_MEDIA_STORE_DOWNLOADS {
         return Err(BridgeError::UnsupportedSdk {
@@ -165,7 +168,11 @@ fn copy_into(
     if out.is_null() {
         return Err(BridgeError::Unavailable("output stream"));
     }
+    // One Java array for the whole copy: a new one per chunk stays alive until `attach` returns, which
+    // runs a large file out of the Java heap.
+    let array = env.new_byte_array(COPY_CHUNK)?;
     let mut buffer = vec![0_u8; COPY_CHUNK];
+    let mut signed = Vec::with_capacity(COPY_CHUNK);
     loop {
         let read = source.read(&mut buffer).map_err(|source| BridgeError::Read {
             path: path.to_owned(),
@@ -174,12 +181,15 @@ fn copy_into(
         let Some(part) = buffer.get(..read).filter(|part| !part.is_empty()) else {
             break;
         };
-        let bytes = env.byte_array_from_slice(part)?;
+        signed.clear();
+        signed.extend(part.iter().map(|byte| byte.cast_signed()));
+        array.set_region(env, 0, &signed)?;
+        let length = i32::try_from(read).unwrap_or(i32::MAX);
         env.call_method(
             &out,
             jni_str!("write"),
-            jni_sig!((bytes: jbyte[]) -> void),
-            &[JValue::Object(&bytes)],
+            jni_sig!((bytes: jbyte[], offset: int, length: int) -> void),
+            &[JValue::Object(&array), JValue::Int(0), JValue::Int(length)],
         )?;
     }
     env.call_method(&out, jni_str!("close"), jni_sig!(() -> void), &[])?;

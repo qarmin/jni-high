@@ -30,7 +30,7 @@ const LINE: char = '\n';
 const GRANTED: char = '1';
 
 android_bridge! {
-    dex = include_bytes!("../../dex/result_fragment.dex"),
+    dex = include_bytes!("../../dex/jni_high.dex"),
 
     class ResultFragment {
         java_name = "io.github.jni_high.ResultFragment",

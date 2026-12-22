@@ -85,3 +85,33 @@ pub fn is_emulator() -> BridgeResult<bool> {
         Ok(EMULATOR_HARDWARE.contains(&hardware.as_str()))
     })
 }
+
+/// The user's font size setting (`Configuration.fontScale`, 1.0 is the default): text in `sp` is this much larger.
+///
+/// # Errors
+///
+/// A missing context, or Java refusing the call.
+pub fn font_scale() -> BridgeResult<f32> {
+    let ctx = AndroidContext::current()?;
+    ctx.attach(|env, activity| {
+        let resources = env
+            .call_method(
+                activity,
+                jni_str!("getResources"),
+                jni_sig!(() -> android.content.res.Resources),
+                &[],
+            )?
+            .l()?;
+        let configuration = env
+            .call_method(
+                &resources,
+                jni_str!("getConfiguration"),
+                jni_sig!(() -> android.content.res.Configuration),
+                &[],
+            )?
+            .l()?;
+        Ok(env
+            .get_field(&configuration, jni_str!("fontScale"), jni_sig!(float))?
+            .f()?)
+    })
+}

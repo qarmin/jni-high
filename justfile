@@ -8,6 +8,12 @@ demo_apk := "examples/demo/target/debug/apk/jni_high_demo.apk"
 demo_apk_rel := "examples/demo/target/release/apk/jni_high_demo.apk"
 android_target := "aarch64-linux-android"
 
+# The SDK and the newest NDK are found by themselves (the directory that zelazo's tools/android_setup.sh fills); set ANDROID_HOME or ANDROID_NDK_HOME to use others.
+export ANDROID_HOME := env("ANDROID_HOME", home_directory() / ".android-sdk")
+export ANDROID_SDK_ROOT := ANDROID_HOME
+export ANDROID_NDK_HOME := env("ANDROID_NDK_HOME", shell("ls -d \"$1\"/ndk/*/ 2>/dev/null | sort -V | tail -n 1 | sed 's:/$::'", ANDROID_HOME))
+export PATH := ANDROID_HOME / "platform-tools" + ":" + env("PATH")
+
 # Long recipes run through it, so their duration lands in tmp/logs/timings.tsv.
 timed := justfile_directory() / "scripts/timed.sh"
 
@@ -71,6 +77,11 @@ test *args:
 probe *args:
     scripts/android_probe.sh {{ args }}
 
+# the automatic suite of examples/probe on a device or the emulator, phases without and with the notification permission; `--interactive` adds the cases that need taps, `--emulator` boots the AVD first
+[group('test')]
+device-test *args:
+    "{{ timed }}" device-test scripts/android_device_test.sh {{ args }}
+
 ## run
 
 # the demo app on the desktop (includes Slint compilation)
@@ -85,7 +96,7 @@ check-demo:
 
 ## android
 
-# rebuild crates/jni-high/dex/result_fragment.dex from crates/jni-high/java (javac and the SDK's d8)
+# rebuild crates/jni-high/dex/jni_high.dex from crates/jni-high/java (javac and the SDK's d8)
 [group('android')]
 dex:
     scripts/android_dex.sh
@@ -189,10 +200,7 @@ log_asan:
 # verify ASan is active before running real code:
 #   just demo_asan smoke
 #
-# Requires:
-#   ANDROID_NDK_HOME - path to NDK root (e.g. $ANDROID_HOME/ndk/26.3.11579264)
-#   ANDROID_HOME     - path to Android SDK root
-#   adb in PATH, debug keystore at ~/.android/debug.keystore
+# Needs the SDK and NDK (found under ~/.android-sdk by default, see the top of this file) and a debug keystore at ~/.android/debug.keystore.
 [group('android')]
 demo_asan smoke="":
     #!/usr/bin/env bash

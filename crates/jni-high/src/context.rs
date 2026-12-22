@@ -67,7 +67,7 @@ impl AndroidContext {
 
     /// Like `attach`, but the closure runs on the Java main (UI) thread and the call waits for its result: views
     /// and windows may be touched only there. The Rust thread of a `NativeActivity` is not the main thread, so
-    /// never call this from a closure that already runs on the main thread (it would wait for itself).
+    /// never call this from a closure that already runs on the main thread (it would wait for itself). The main thread answers only once the activity has a window: during startup the call waits the whole timeout, so on the thread of an event loop use `post_on_main_thread`.
     ///
     /// # Errors
     ///
@@ -89,6 +89,24 @@ impl AndroidContext {
         receiver
             .recv_timeout(MAIN_THREAD_TIMEOUT)
             .map_err(|_| BridgeError::NoAnswer("the main thread"))?
+    }
+
+    /// Like `attach_on_main_thread`, but does not wait: the closure runs on the Java main thread whenever it gets to it, and an
+    /// error is logged. Use it where the result is not needed, above all on the thread of the event loop: the main thread
+    /// answers only once the activity has a window, so a call that waits during startup stalls it for `MAIN_THREAD_TIMEOUT`.
+    pub fn post_on_main_thread<F>(&self, what: &'static str, f: F)
+    where
+        F: FnOnce(&mut jni::Env<'_>, &JObject<'_>) -> BridgeResult<()> + Send + 'static,
+    {
+        if self.app.vm_as_ptr().is_null() {
+            log::warn!("{what}: {}", BridgeError::VmNotAvailable);
+            return;
+        }
+        self.app.run_on_java_main_thread(Box::new(move || {
+            if let Err(error) = Self::current().and_then(|context| context.attach(f)) {
+                log::warn!("{what}: {error}");
+            }
+        }));
     }
 
     /// Load a DEX and return a `Global` reference to the class loader.

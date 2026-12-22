@@ -5,6 +5,12 @@
 mod probe;
 
 #[cfg(target_os = "android")]
+mod startup;
+
+#[cfg(target_os = "android")]
+mod suite;
+
+#[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
     android_logger::init_once(
@@ -16,6 +22,7 @@ fn android_main(app: android_activity::AndroidApp) {
         log::error!("init: {error}");
         return;
     }
+    startup::measure();
     std::thread::spawn(probe::run);
     loop {
         app.poll_events(Some(std::time::Duration::from_secs(1)), |_| {});

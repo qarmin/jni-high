@@ -64,6 +64,7 @@ The `dex` field embeds a pre-compiled `.dex` file (compiled from a small Java/Ko
   | `android::permissions`     | Runtime permission constants, checks, all files access                      |
   | `android::share`           | System share sheet for text and files                                       |
   | `android::system_bars`     | Light or dark icons in the status and navigation bars                       |
+  | `android::text_input`      | An `InputConnection` for `NativeActivity`: composed text, Polish letters, swipe typing reach the app |
   | `android::vibration`       | Vibrate, click, touch feedback tick (`haptic_tick`)                         |
   | `storage`                  | Pure helper: a chooser's `content://` tree address as a `/storage` path (all targets) |
 
@@ -84,7 +85,7 @@ All three are published on crates.io as independent, versioned crates, so you de
 
 ```toml
 [dependencies]
-jni-high = "0.2.0"
+jni-high = "0.3.0"
 ```
 
 ## Used by
