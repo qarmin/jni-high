@@ -3,20 +3,20 @@ use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
 use crate::{
-    parse::{BridgeBlock, BridgeClass, BridgeMethod, CallbackMethod, MethodParam, StaticMethod},
+    parse::{BridgeBlock, BridgeClass, BridgeMethod, CallbackMethod, ClassSource, MethodParam, StaticMethod},
     types::BridgeType,
 };
 
 pub fn generate(block: &BridgeBlock) -> syn::Result<TokenStream> {
-    let dex_expr = &block.dex_expr;
+    let source = &block.source;
     let mut out = TokenStream::new();
     for class in &block.classes {
-        out.extend(generate_class(class, dex_expr)?);
+        out.extend(generate_class(class, source)?);
     }
     Ok(out)
 }
 
-fn generate_class(class: &BridgeClass, dex_expr: &syn::Expr) -> syn::Result<TokenStream> {
+fn generate_class(class: &BridgeClass, source: &ClassSource) -> syn::Result<TokenStream> {
     let rust_name = &class.rust_name;
     // java_name stays in dot notation for ClassLoader.findClass(); slash form unused in generated code.
     let java_name = &class.java_name;
@@ -34,7 +34,7 @@ fn generate_class(class: &BridgeClass, dex_expr: &syn::Expr) -> syn::Result<Toke
     let callback_statics = generate_callback_statics(&callbacks_src)?;
     let extern_fns = generate_extern_fns(rust_name, &mod_name, &callbacks_src)?;
     let register_fn = generate_register_fn(rust_name, &callbacks_src, java_name)?;
-    let class_init_fn = generate_class_init_fn(&mod_name, dex_expr, java_name);
+    let class_init_fn = generate_class_init_fn(&mod_name, source, java_name);
     let method_impls = generate_static_methods(&statics_src)?;
     let set_handlers = generate_set_handlers(&mod_name, &callbacks_src)?;
 
@@ -263,8 +263,12 @@ fn build_native_entry(struct_prefix: &str, cb: &CallbackMethod) -> syn::Result<T
 
 // ---- __class() OnceLock init ------------------------------------------------
 
-fn generate_class_init_fn(mod_name: &Ident, dex_expr: &syn::Expr, java_class_name: &str) -> TokenStream {
+fn generate_class_init_fn(mod_name: &Ident, source: &ClassSource, java_class_name: &str) -> TokenStream {
     let class_name = java_class_name.to_string();
+    let loader = match source {
+        ClassSource::Dex(dex_expr) => quote!(::jni_high::__private::load_dex(__env, __activity, #dex_expr)?),
+        ClassSource::App => quote!(::jni_high::__private::app_class_loader(__env, __activity)?),
+    };
 
     quote! {
         fn __class(ctx: &::jni_high::AndroidContext)
@@ -277,7 +281,7 @@ fn generate_class_init_fn(mod_name: &Ident, dex_expr: &syn::Expr, java_class_nam
                 return Ok(c);
             }
             let __class = ctx.attach(move |__env, __activity| {
-                let __loader = ::jni_high::__private::load_dex(__env, __activity, #dex_expr)?;
+                let __loader = #loader;
                 Self::__register_natives(&__loader, __env)?;
                 let __class_local = ::jni_high::__private::find_class_in_loader(__env, &__loader, #class_name)?;
                 __env.new_global_ref(__class_local).map_err(::jni_high::BridgeError::from)

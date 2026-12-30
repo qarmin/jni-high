@@ -6,8 +6,16 @@ use syn::{
 
 // ---- DSL AST ----------------------------------------------------------------
 
+/// Where the Java classes of a block come from.
+pub enum ClassSource {
+    /// A dex embedded in the library (`dex = include_bytes!(..)`), loaded at run time.
+    Dex(Expr),
+    /// The application's own `classes.dex` (`dex = app`), for classes the manifest names or that must share the app's loader.
+    App,
+}
+
 pub struct BridgeBlock {
-    pub dex_expr: Expr,
+    pub source: ClassSource,
     pub classes: Vec<BridgeClass>,
 }
 
@@ -52,6 +60,11 @@ impl Parse for BridgeBlock {
         }
         input.parse::<Token![=]>()?;
         let dex_expr: Expr = input.parse()?;
+        let source = if matches!(&dex_expr, Expr::Path(path) if path.path.is_ident("app")) {
+            ClassSource::App
+        } else {
+            ClassSource::Dex(dex_expr)
+        };
         input.parse::<Token![,]>()?;
 
         let mut classes = Vec::new();
@@ -63,7 +76,7 @@ impl Parse for BridgeBlock {
             }
             classes.push(input.parse::<BridgeClass>()?);
         }
-        Ok(Self { dex_expr, classes })
+        Ok(Self { source, classes })
     }
 }
 

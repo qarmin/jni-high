@@ -3,6 +3,7 @@
 extern crate self as jni_high;
 
 pub mod error;
+pub mod playback;
 pub mod storage;
 
 #[cfg(target_os = "android")]
@@ -31,5 +32,5 @@ pub mod __private {
     };
 
     #[cfg(target_os = "android")]
-    pub use super::dex::{find_class_in_loader, load_dex};
+    pub use super::dex::{app_class_loader, find_class_in_loader, load_dex};
 }
