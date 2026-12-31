@@ -85,6 +85,22 @@ fn dir_absolute_path(
     jstr.try_to_string(env)
 }
 
+/// Sends the task with the activity to the back, as the Home button does, instead of finishing it: what a player does
+/// when Back is pressed while it plays. Returns whether the system did it.
+pub fn move_task_to_back() -> BridgeResult<bool> {
+    let ctx = AndroidContext::get().ok_or(BridgeError::ContextNotInitialized)?;
+    ctx.attach(|env, activity| {
+        Ok(env
+            .call_method(
+                activity,
+                jni_str!("moveTaskToBack"),
+                jni_sig!((non_root: boolean) -> boolean),
+                &[JValue::Bool(true)],
+            )?
+            .z()?)
+    })
+}
+
 /// Returns `true` when the calling process is in the foreground
 /// (`ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND == 100`).
 ///
