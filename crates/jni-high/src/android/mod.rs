@@ -7,6 +7,7 @@ pub mod device;
 pub mod documents;
 pub mod insets;
 pub mod locale;
+pub mod media;
 pub mod notifications;
 pub mod permissions;
 pub mod share;

@@ -15,4 +15,6 @@ categories = ["os::android-apis", "development-tools::build-utils"]
 workspace = true
 
 [dependencies]
+roxmltree = "0.21.3"
 thiserror = "2.0.21"
+zip = { version = "9.10.1", default-features = false }

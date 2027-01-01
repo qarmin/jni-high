@@ -3,6 +3,10 @@
 //! Needs `javac` (`JAVA_HOME` or `PATH`) and the Android SDK (`ANDROID_HOME` or `ANDROID_SDK_ROOT`) with its `d8` and
 //! `android.jar`. Kotlin is not supported: it drags its standard library into the dex.
 
+pub mod component;
+pub mod manifest;
+pub mod package;
+
 use std::{
     ffi::OsStr,
     fs,
@@ -71,7 +75,7 @@ pub fn compile_dex(source: &Path, out_path: &Path) -> Result<(), DexError> {
     Ok(())
 }
 
-fn sdk_dir() -> Result<PathBuf, DexError> {
+pub(crate) fn sdk_dir() -> Result<PathBuf, DexError> {
     SDK_VARIABLES
         .iter()
         .find_map(std::env::var_os)
@@ -79,7 +83,7 @@ fn sdk_dir() -> Result<PathBuf, DexError> {
         .ok_or(DexError::SdkNotSet)
 }
 
-fn javac() -> Result<PathBuf, DexError> {
+pub(crate) fn javac() -> Result<PathBuf, DexError> {
     if let Some(home) = std::env::var_os("JAVA_HOME") {
         let candidate = Path::new(&home).join("bin/javac");
         if candidate.is_file() {
@@ -110,7 +114,7 @@ fn newest_entry(dir: &Path, wanted: impl Fn(&Path) -> bool) -> Option<PathBuf> {
         .max_by_key(|path| path.file_name().map(version_key))
 }
 
-fn newest_tool(build_tools: &Path, name: &'static str) -> Result<PathBuf, DexError> {
+pub(crate) fn newest_tool(build_tools: &Path, name: &'static str) -> Result<PathBuf, DexError> {
     newest_entry(build_tools, |dir| dir.join(name).is_file())
         .map(|dir| dir.join(name))
         .ok_or_else(|| DexError::NotInSdk {
@@ -119,7 +123,7 @@ fn newest_tool(build_tools: &Path, name: &'static str) -> Result<PathBuf, DexErr
         })
 }
 
-fn newest_platform_jar(sdk: &Path) -> Result<PathBuf, DexError> {
+pub(crate) fn newest_platform_jar(sdk: &Path) -> Result<PathBuf, DexError> {
     let platforms = sdk.join("platforms");
     newest_entry(&platforms, |dir| dir.join("android.jar").is_file())
         .map(|dir| dir.join("android.jar"))
@@ -164,7 +168,7 @@ fn files_with_extension(dir: &Path, extension: &str) -> Vec<PathBuf> {
     found
 }
 
-fn recreate(dir: &Path) -> Result<(), DexError> {
+pub(crate) fn recreate(dir: &Path) -> Result<(), DexError> {
     let io = |source| DexError::Io {
         path: dir.to_owned(),
         source,
@@ -197,7 +201,7 @@ fn run_d8(d8: &Path, android_jar: &Path, class_files: &[PathBuf], output: &Path)
     run("d8", &mut command)
 }
 
-fn run(tool: &'static str, command: &mut Command) -> Result<(), DexError> {
+pub(crate) fn run(tool: &'static str, command: &mut Command) -> Result<(), DexError> {
     let output = command.output().map_err(|source| DexError::Spawn { tool, source })?;
     if output.status.success() {
         return Ok(());

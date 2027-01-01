@@ -5,6 +5,18 @@ use jni::{
 
 use crate::error::BridgeResult;
 
+/// The class loader of the application itself, which holds the classes of its own `classes.dex`.
+pub fn app_class_loader<'env>(env: &mut Env<'env>, activity: &JObject<'_>) -> BridgeResult<JObject<'env>> {
+    Ok(env
+        .call_method(
+            activity,
+            jni_str!("getClassLoader"),
+            jni_sig!(() -> java.lang.ClassLoader),
+            &[],
+        )?
+        .l()?)
+}
+
 /// Load a DEX into an `InMemoryDexClassLoader` (API 26+), falling back to
 /// `DexClassLoader` (writes a temp file) when the in-memory loader is unavailable.
 ///

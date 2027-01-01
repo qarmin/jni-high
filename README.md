@@ -68,6 +68,7 @@ The `dex` field embeds a pre-compiled `.dex` file (compiled from a small Java/Ko
   | `android::vibration`       | Vibrate, click, touch feedback tick (`haptic_tick`)                         |
   | `storage`                  | Pure helper: a chooser's `content://` tree address as a `/storage` path (all targets) |
 
+  `media` is a foreground playback service with a media session, a notification with transport buttons, audio focus and the pause when the headphones are unplugged, for a player written in Rust; it needs a manifest component, so the application packages with `jni-high-apk` (`docs/ARCHITECTURE.md`, "Media service and packaging").
   `activity_result` is what a `NativeActivity` app needs to hear the answer of the system choosers: it loads a 4 KB dex with a view-less fragment at run time, so no Java class of your own and no packaging change is needed (see `docs/ARCHITECTURE.md`). Needs Android 8 (API 26) or newer for the in-memory loader; older versions take the `DexClassLoader` fallback, which is not verified.
 
 - **`AndroidContext`** - a small singleton wrapping the `JavaVM` and current `Activity`, set up once via `AndroidContext::init(app)` and reused by every call.

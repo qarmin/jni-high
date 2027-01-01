@@ -5,7 +5,8 @@ mod codegen;
 mod parse;
 mod types;
 
-/// Generate high-level Rust wrappers for a Java/Kotlin helper class loaded from a DEX blob.
+/// Generate high-level Rust wrappers for a Java/Kotlin helper class loaded from a DEX blob, or, with `dex = app`, from
+/// the application's own `classes.dex` (a class the manifest names).
 ///
 /// # Syntax
 ///
